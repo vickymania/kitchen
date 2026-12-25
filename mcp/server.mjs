@@ -25,6 +25,7 @@ import { canonicalStore, sameStore } from "../public/shared/stores.js";
 import { pantryGroups, displayAmount, daysLeft, wasteCounts, withUsage, rowRate, RATE_MAX, tickReceiptPairs } from "../public/shared/pantry.js";
 import { decisionSets } from "../public/shared/dedupe.js";
 import { dealsFor, liveRules, liveLineOffers, REGULAR_STORES } from "../public/shared/deals.js";
+import { itemKind } from "../public/shared/product-kinds.js";
 import { pricesOf, oldPricesDay, shortStore } from "../public/shared/store-prices.js";
 import { lowStock, LOW_DEFAULT } from "../public/shared/low-stock.js";
 import { didYouMean } from "../public/shared/suggest.js";
@@ -364,7 +365,7 @@ const TOOLS = [
           const prefs = preferredText(s.data, e);
           if (prefs) out.push(`    preferred: ${prefs}`);
         }
-        const { mine, named } = liveLineOffers(e, resolved?.product, deals, hits, shop);
+        const { mine, named } = liveLineOffers(e, resolved?.product, deals, hits, shop, itemKind(s.deals, e.item_id));
         if (mine.length) out.push(`    their product on offer: ${mine.slice(0, 3).map(offerText).join(" | ")}`);
         else if (named.length) out.push(`    on offer by name: ${named.slice(0, 2).map(offerText).join(" | ")}`);
         const priced = resolved?.product ?? resolveProduct(s.data, e, null)?.product;
@@ -876,7 +877,7 @@ Ticked on the list but no receipt line filled it, next to a receipt line of an i
       const dealHits = dealsFor(s.deals, localToday());
       for (const e of s.entries.filter((x) => !x.checked_at)) {
         const resolved = resolveProduct(s.data, e, shop);
-        const { mine, named } = liveLineOffers(e, resolved?.product, deals, dealHits, shop);
+        const { mine, named } = liveLineOffers(e, resolved?.product, deals, dealHits, shop, itemKind(s.deals, e.item_id));
         if (!mine.length && !named.length) continue;
         out.push(`${e.title}:`, ...mine.slice(0, 3).map(mark), ...named.slice(0, 3).map((o) => `- ${offerText(o)}`));
       }

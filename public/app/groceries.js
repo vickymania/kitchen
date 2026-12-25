@@ -21,6 +21,7 @@ import { cookPrompts } from "../shared/cook-prompts.js";
 import { markCooked } from "./recipe.js";
 import { dealRuleSheet, ruleLine } from "./deals.js";
 import { rulesOf, cheaperElsewhere, liveLineOffers, dealsFor } from "../shared/deals.js";
+import { itemKind } from "../shared/product-kinds.js";
 import { isDealNote, shortStore } from "../shared/store-prices.js";
 import { linePricesLine } from "./prices.js";
 import { listPrices, pickLinePrice, storeTotal, compareStores } from "../shared/line-prices.js";
@@ -283,7 +284,7 @@ function entryRow({ entry: e, resolved }, ctx) {
   const checked = Boolean(e.checked_at);
   const isOpen = expanded.has(e.id);
   const price = resolved ? lastPrice(resolved.product, resolved.onlyAt ?? shop, byProduct) : null;
-  const { mine, named } = checked ? { mine: [], named: [] } : liveLineOffers(e, resolved?.product, deals, ctx.hits, shop);
+  const { mine, named } = checked ? { mine: [], named: [] } : liveLineOffers(e, resolved?.product, deals, ctx.hits, shop, itemKind(view, e.item_id));
   const cheaper = checked ? null : cheaperElsewhere(view, e, deals, shop, byProduct);
   // Prices v2: the price ON the line, at the right under the amount (public/shared/line-prices.js).
   const shelf = ctx.prices?.get(e.id) ?? [];

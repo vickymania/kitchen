@@ -97,6 +97,7 @@ const OTHER_BEFORE = {
   appel: ["aard", "sinaas", "granaat", "dennen"],
   appels: ["aard", "sinaas", "granaat", "dennen"],
   water: ["kokos", "bleek", "mond"],
+  cola: ["ru"],
 };
 
 // What comes after any word in a compound that is made from it, not it:
@@ -129,4 +130,77 @@ export function sameCompound(word, other) {
     if (!OTHER_BEFORE[word]?.some((b) => before.endsWith(b))) return true;
   }
   return false;
+}
+
+// The head of a Dutch compound is its END: "geitenkaas" is a cheese, but
+// "kaasfondue" is a fondue. So a word that only STARTS a compound is that
+// thing in these forms alone: a plural or inflection ("appels", "tomaten"),
+// or a cut or shape of it ("kipfilet", "kaasplakken"). A prepared dish of it
+// ("kiprollade", "kipburger", "kaasplateau") is not.
+const INFLECTED = /^(?:s|en|n|e|je|jes|tje|tjes|pje|pjes)$/;
+const CUTS = "filets?|dij|dijen|dijfilets?|haas|haasjes|bout|bouten|poot|poten|vleugels?|drumsticks|braadsticks|kluifjes|medaillons|gehakt|"
+  + "plak|plakken|plakjes|blokje|blokjes|stuk|stukken|stukjes|reepjes|schijfjes|partjes|puntjes|varianten";
+const SAME_AFTER = new RegExp(`^(?:pen|en|n|s)?(?:${CUTS})$`);
+const CUT_AT_END = new RegExp(`(?:${CUTS})$`);
+// The same, for one word only: coffee in any shape is coffee, "deo" is deodorant.
+const SAME_AFTER_WORD = {
+  koffie: /^(?:bonen?|pads|cups|capsules)$/,
+  balsamico: /^azijn$/,
+  chocolade: /^(?:reep|repen)$/,
+  deo: /^dorants?$/,
+  drop: /^toren$/,
+  hagelslag: /^mix$/,
+  kaas: /^specialiteiten$/,
+  mayo: /^naise$/,
+  rucola: /^melange$/,
+  salade: /^schotels?$/,
+  sla: /^melanges?$/,
+  snoep: /^rol(?:len)?$/,
+  soep: /^pakket(?:ten)?$/,
+  wasmiddel: /^(?:capsules|pods|tabs)$/,
+  zalm: /^(?:zijden?|moot|moten)$/,
+};
+// More fronts that make it another product, for what an offer is about only
+// (OTHER_BEFORE also decides which offers are stored at all).
+const OTHER_KIND_BEFORE = {
+  kaas: ["smeer"],
+  brood: ["gehakt", "worsten", "breek", "borrel", "party", "feest", "karamel", "vruchten"],
+  bollen: ["olie", "gehakt", "vet"],
+  broodjes: ["worsten", "saucijzen", "snack", "kaas", "frikandel", "chocolade"],
+  pasta: ["tand", "kleef", "speculoos", "hazelnoot", "choco", "chocolade", "curry", "tomaten", "miso", "pinda", "noten"],
+  siroop: ["hoest", "kinder", "ahorn", "koffie"],
+  suiker: ["poeder", "vanille", "kaneel"],
+  saus: ["dessert"],
+  cake: ["cheese"],
+  munt: ["peper"],
+  koffie: ["ijs"],
+  shampoo: ["droog"],
+  wasmiddel: ["af", "vaat"],
+  uien: ["tr", "l"],
+};
+// An inflection that is another product: a "broodje" is not bread.
+const OTHER_INFLECTION = { brood: /^jes?$/, kip: /^s$/ };
+
+/**
+ * Is `other` (a word of a nameKey) the thing `word`, or a kind or cut of it?
+ * Stricter than sameCompound(): what offers go by (offers.js).
+ */
+export function isKindOf(word, other) {
+  if (other === word) return true;
+  if (other.startsWith(word)) {
+    const after = other.slice(word.length);
+    // "blokken", "kippen": the last consonant doubles before "en".
+    if ((INFLECTED.test(after) || after === `${word.at(-1)}en`) && !OTHER_INFLECTION[word]?.test(after)) return true;
+    if (SAME_AFTER.test(after) || SAME_AFTER_WORD[word]?.test(after)) return true;
+  }
+  if (word.length < 4 || !other.endsWith(word)) return false;
+  const before = other.slice(0, -word.length);
+  return ![...(OTHER_BEFORE[word] ?? []), ...(OTHER_KIND_BEFORE[word] ?? [])].some((b) => before.endsWith(b));
+}
+
+/** "kip- en kalkoenblokjes", "melk- of witte chocolade": the stem `stem` of a compound ending as `last` does. */
+export function elidedKindOf(word, stem, last) {
+  const cut = last.match(CUT_AT_END)?.[0];
+  if (isKindOf(word, stem + last) || (cut && isKindOf(word, stem + cut))) return true;
+  return stem === word && Boolean(SAME_AFTER_WORD[word]) && [...last].some((_, i) => SAME_AFTER_WORD[word].test(last.slice(i)));
 }

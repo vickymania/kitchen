@@ -32,9 +32,10 @@
 import { isExcluded } from "./excluded.js";
 import { isHidden } from "./again-scope.js";
 import { nameKey } from "./ingredients.js";
-import { canonicalName, isGeneric } from "./item-names.js";
+import { canonicalName, isGeneric, isKindOf } from "./item-names.js";
 import { currentOffers, lineOffers, offerMatches, productOfferMatches, productOfferName, isExcludedOffer, isCoupon } from "./offers.js";
 import { resolveProduct, lastPrice, purchasesByProduct } from "./preferences.js";
+import { itemKind } from "./product-kinds.js";
 import { isStoreName, sameStore } from "./stores.js";
 import { effectivePrice, meetsRule, ruleChecks, parseSize } from "./deal-math.js";
 import { liveRows, sameStuff, rowKey, daysLeft, DUE_DAYS, withUsage, supplyDays, RATE_WARN_DAYS } from "./pantry.js";
@@ -364,7 +365,7 @@ export function oftenMatch(item, products, offer, brands = new Set()) {
     const brandWords = new Set(wordsOfKey(p.brand));
     const kindWords = [...wordsOfKey(p.name), ...itemWords].filter((w) => !brandWords.has(w) && !noise(w));
     const rest = ow.filter((w) => !noise(w) && w !== "alle" && !brandWords.has(w) && !brands.has(w));
-    const kind = rest.some((w) => w.length >= 4 && kindWords.some((k) => sameWord(w, k) || (k.length >= 4 && (k.startsWith(w) || w.startsWith(k)))));
+    const kind = rest.some((w) => w.length >= 4 && kindWords.some((k) => sameWord(w, k) || (k.length >= 4 && (k.startsWith(w) || isKindOf(k, w)))));
     if (kind) return { product: p, sure: isGroup && fits === true, label: productText(p) };
     // "Alle Alpro en Melko": the folder writes brands with a capital, kinds without.
     if (isGroup && rest.every((w) => brands.has(w) || capitals(offer).has(w))) return { product: p, sure: false, label: productText(p) };
@@ -412,7 +413,7 @@ export function dealsFor(stored, today) {
     if (own) {
       found = here.filter((o) => ruleProductMatches(own, item, o)).map((o) => [o, true]);
     } else {
-      const { mine, named } = lineOffers(item.name, product, here);
+      const { mine, named } = lineOffers(item.name, product, here, null, itemKind(stored, item.id));
       found = [...mine.map((o) => [o, true]), ...named.map((o) => [o, false])];
     }
     if (rule.match_words?.length) {
@@ -485,10 +486,11 @@ export function dealNote(offer) {
  * vaak" hit). An ended offer is in neither `current` nor `hits`, so it is
  * gone by itself; a new one shows by itself. With a store chosen ("Ik ben
  * bij…") only that store's, for a store_only product only its own store's.
- * hits: dealsFor() of the same day, once per render.
+ * hits: dealsFor() of the same day, once per render. kind: itemKind() of the
+ * line's item; without it the line's name says what kind of thing it is.
  */
-export function liveLineOffers(entry, product, current, hits = [], store = null) {
-  const { mine, named } = lineOffers(entry.title, product, current, store);
+export function liveLineOffers(entry, product, current, hits = [], store = null, kind = null) {
+  const { mine, named } = lineOffers(entry.title, product, current, store, kind);
   const shop = product?.store_only && product.store ? product.store : store;
   const idOf = (o) => o.id ?? `${o.store}|${o.name}|${o.valid_until}`;
   const seen = new Set([...mine, ...named].map(idOf));
@@ -514,7 +516,7 @@ export function soonOffers(view, rows, current, hits = [], store = null) {
   const out = rows.map((row) => {
     const entry = { title: row.title ?? row.name, item_id: row.item_id, sources: [] };
     const product = resolveProduct(view, entry, store)?.product ?? null;
-    return { row, ...liveLineOffers(entry, product, current, hits, store) };
+    return { row, ...liveLineOffers(entry, product, current, hits, store, itemKind(view, row.item_id)) };
   });
   const has = (r) => (r.mine.length || r.named.length ? 0 : 1);
   return out.map((r, i) => [r, i]).sort(([a, i], [b, j]) => has(a) - has(b) || i - j).map(([r]) => r);

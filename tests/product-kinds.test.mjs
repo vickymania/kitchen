@@ -52,6 +52,10 @@ test("kinds: the name rules, exceptions above the rule they override", () => {
     "Zeeparel Tonijn in water": "ingredient", Citroensap: "ingredient", Appelsap: "drink", "Unox noodles": "ready_meal",
   };
   for (const [name, kind] of Object.entries(cases)) assert.equal(kindFromName(name), kind, name);
+  const folder = { "Choco biscuits melk": "snack", "Luxe roomboter amandelstol": "snack", Appelbeignets: "snack", Chocoladekransjes: "snack", "Mango dessert": "snack",
+    Snacktomaten: "ingredient", "Snacktomaten of rode puntpaprika": "ingredient", Maaltijdmixen: "ingredient", Chocolademelk: "drink", Ribbelchips: "snack",
+    Groenteovenschotel: "ready_meal", "Nicotine kauwgom": "personal_care", "Zuigtabletten honing": "personal_care" };
+  for (const [name, kind] of Object.entries(folder)) assert.equal(kindFromName(name), kind, name);
   assert.equal(kindFromName("Raar ding"), null);
   assert.deepEqual(KINDS, ["ingredient", "ready_meal", "snack", "drink", "household", "personal_care", "pet", "other"]);
   assert.equal(productKind({ name: "Goodpasta", brand: "Knorr", kind: null, category: null }), "ready_meal");

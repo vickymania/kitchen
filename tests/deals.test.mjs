@@ -607,6 +607,18 @@ test("deals: cat food 'Minoes eten' finds Felix pouches by its match words", () 
   assert.ok(!dealsFor(v, TODAY).some((h) => h.item.id === MINES.id && h.offer.store === "Poiesz"));
 });
 
+test("deals: a rule on Kaas finds cheese, and a fondue only by its own match word", () => {
+  const offer = (id, name) => ({ id, store: "Dirk", name, brand: null, category: null, deal: "25% korting", price_cents: 300, valid_from: null, valid_until: "2026-11-01" });
+  const rule = { id: "rule-cheese-01", item_id: "item-cheese-01", product_id: "", offer_only: 1, match_words: null };
+  const v = { items: { "item-cheese-01": { id: "item-cheese-01", name: "Kaas", name_key: "kaas" } }, deal_rules: { r: rule },
+    offers: Object.fromEntries([offer("of-a", "Goudse Kaasplakken"), offer("of-b", "Kaasfondue"), offer("of-c", "Kaas croissants")].map((o) => [o.id, o])) };
+  const found = () => dealsFor({ ...v }, TODAY).map((h) => h.offer.name).sort();
+  assert.deepEqual(found(), ["Goudse Kaasplakken"]);
+  v.deal_rules = { r: { ...rule, match_words: ["kaasfondue"] } };
+  assert.deepEqual(found(), ["Goudse Kaasplakken", "Kaasfondue"], "his own word is his choice");
+  assert.equal(relevanceTest(["Kaas", "kaasfondue"])(offer("of-b", "Kaasfondue")), true, "and the worker keeps it");
+});
+
 test("deals: match words never bring excluded", () => {
   const v = wordView();
   v.offers["of-felix-sprt"] = { id: "of-felix-sprt", store: "Albert Heijn", name: "Felix spruitjes", deal: "25% korting", price_cents: 100, valid_from: null, valid_until: "2026-11-01" };

@@ -10,10 +10,11 @@ import { amsterdamDay, SYNC_DAILY_LIMIT } from "../worker/offers.js";
 import { fromAhBonus, fromFolder, prepare, dutchDay, sizeFrom, countByStore } from "../fetcher/normalise.mjs";
 import { parseAhSection } from "../fetcher/sources.mjs";
 import {
-  cleanOffer, currentOffers, offersFor, offerMatches, relevanceTest, wizardBonus, isCurrent,
+  cleanOffer, currentOffers, offersFor, offerMatches, productOfferMatches, relevanceTest, wizardBonus, isCurrent,
 } from "../public/shared/offers.js";
 import { propose } from "../public/shared/wizard.js";
 import { nameKey } from "../public/shared/ingredients.js";
+import { hiddenOf, rowHidden } from "../worker/privacy.js";
 
 const HOST = "groceries.localhost:8787";
 const ORIGIN = `http://${HOST}`;
@@ -335,7 +336,69 @@ test("compounds: another product is not on the shorter line, a kind of it is", (
   }
 });
 
-test("relevance: the worker's fast test agrees with the list's matching", () => {
+// Made-up folder lines, one per way a word can be in a name without being the product.
+const hits = (line, name, o = {}, options) => offerMatches(nameKey(line), { store: "Lidl", brand: null, category: null, name, ...o }, options);
+
+test("kind: the end of a compound is the thing; its start only in a cut, a shape or a plural", () => {
+  const yes = [["Kaas", "Boerderij Geitenkaas"], ["Kaas", "Goudse Kaasplakken"], ["Kaas", "Brokkelkaas"], ["Kaas", "Buitenlandse kaasjes"],
+    ["Kip", "Gegrilde kipfilet"], ["Kip", "Biologische kip"], ["Kip", "Kippenbouten, -poten en -vleugels"], ["Kip", "Kipkluifjes"], ["Appel", "Elstar appels"],
+    ["Tomaten", "Snacktomaten"], ["Tomaten", "Gepelde tomaten"], ["Eieren", "Scharreleieren"], ["Uien", "Gesneden uien"], ["Brood", "Vloerbrood"], ["Brood", "Stokbrood"],
+    ["Brood", "Rustiek desem brood"], ["Boter", "Smeerbare roomboter gezouten en ongezouten"], ["Roomboter", "Boter"], ["Koffie", "Koffiebonen"], ["Koffie", "Snelfilterkoffie"],
+    ["Toiletblok", "Toiletblokken"], ["Deo", "Deodorant"], ["Mayo", "Mayonaise"], ["Koffie siroop", "Koffiesiroop"], ["Wc papier", "Toiletpapier 4-laags"]];
+  const no = [["Kaas", "Mini kaasfondue"], ["Kaas", "Kaasvlinders"], ["Kaas", "Luxe roomboter kaaszoutjes"], ["Kip", "Kiprollade"], ["Kip", "Kipburgers"],
+    ["Appel", "Appelbeignets"], ["Appel", "Luxe appelstol"], ["Tomaat", "Tomatenbasilicumsoep"], ["Brood", "Broodje kroket"], ["Brood", "Gevlochten gehaktbrood"],
+    ["Brood", "Brood- of toastsalades"], ["Boter", "Botersla"], ["Boter", "Roomboterkrakelingen"], ["Koffie", "Koffiemachine"], ["Thee", "Theelichten"],
+    ["Uien", "Kersttruien"], ["Wc papier", "Cadeaupapier"], ["Wc papier", "Vochtig toiletpapier"]];
+  for (const [line, name] of yes) assert.equal(hits(line, name), true, `${name} on ${line}`);
+  for (const [line, name] of no) assert.equal(hits(line, name), false, `${name} not on ${line}`);
+});
+
+test("kind: a brand, a flavour, a filling or a part of a dish is not the product", () => {
+  const no = [["Melk", "Melkunie Slagroom"], ["Melk", "Melkan Tiramisu"], ["Melk", "Choco biscuits melk"], ["Melk", "Nutbar melk-hazelnoot"], ["Melk", "Melk- of witte chocolade"],
+    ["Melk", "Koffiepads melkvarianten"], ["Appel", "Appelsientje Fruitdrink"], ["Kip", "Zwarte Kip toetje"], ["Kip", "Vega kip krokantjes"], ["Kip", "Pasteibakje met kipragout"],
+    ["Kip", "Kip- of visovenschotels"], ["Kip", "Kip gourmetschotel"], ["Kaas", "Kaas breekbrood"], ["Kaas", "Ovenschotel witlof ham kaas"], ["Boter", "Roomboter koekjes"],
+    ["Boter", "Roomboter amandelkransjes"], ["Spek", "Asperges met spek"], ["Mango", "Mango passievrucht dessert"], ["Honing", "Shampoo Honing Goud"], ["Zalm", "Zalm in bladerdeeg"],
+    ["Mosterd", "Truffel, kerrie, mosterd of sriracha mayonaise"], ["Peper", "Rosbief naturel of peper"], ["Paprika", "Ribbelchips paprika"], ["Rode ui", "Rode druiven"],
+    ["Vitamine c", "Vitamine D druppels"], ["Kaneel", "Cronuts kaneel"], ["Thee", "LEGO Poppenhuis thee"]];
+  for (const [line, name] of no) assert.equal(hits(line, name), false, `${name} not on ${line}`);
+  const yes = [["Melk", "Volle melk of kefir"], ["Kaas", "Kaas of boter"], ["Boter", "Kaas of boter"], ["Kip", "Halve kip met marinade"], ["Kip", "Kip- en kalkoenblokjes"],
+    ["Vega kip", "Vega kip krokantjes"], ["Balsamico", "Balsamico- of wittewijnazijn"], ["Chips", "Tortilla chips paprika"], ["Shampoo", "Shampoo Honing Goud"],
+    ["Zwarte kip", "Zwarte Kip toetje"], ["Tonijn in olie", "Tonijnfilets in eigen vocht of olie"], ["Rode kool", "Appelmoes en rode kool"],
+    ["Wasverzachter", "Wasverzachters t/m 42 wasbeurten"], ["Vitamine c", "Kauwtabletten met citroensmaak vitamine C"]];
+  for (const [line, name] of yes) assert.equal(hits(line, name), true, `${name} on ${line}`);
+});
+
+test("kind: AH's category and the item's own kind decide too", () => {
+  assert.equal(hits("Melk", "Alle Verkade melk", { store: "Albert Heijn", category: "Koek, snoep, chocolade" }), false);
+  assert.equal(hits("Melk", "Alle Verkade melk", { store: "Dirk" }), true, "without a category nothing says so");
+  assert.equal(hits("Spinazie", "Spinazie", { store: "Albert Heijn", category: "Diepvries" }), true, "frozen is a place, not a kind");
+  assert.equal(hits("Kaas", "Alle borrelkaas en droge worst", { store: "Albert Heijn", category: "Borrel, chips, snacks" }), true);
+  assert.equal(hits("Pasta", "Alle Verse pasta's, noedels, pasta- en woksauzen", { store: "Albert Heijn", category: "Maaltijden, salades" }), true);
+  const shampoo = { store: "Etos", name: "Zwitsal shampoo", brand: null, category: null, valid_until: TODAY };
+  assert.equal(offersFor("Zwitsal", [shampoo]).length, 1, "a name the rules do not know");
+  assert.equal(offersFor("Zwitsal", [shampoo], "household").length, 0, "his item is another kind");
+});
+
+test("kind: his own product on offer: brand and words, but a word of its own must be there as such", () => {
+  const is = (p, name, store = "Dirk") => productOfferMatches(p, { store, name, brand: null });
+  const milk = { name: "Melk", brand: "Melkunie", store: "Dirk" };
+  assert.equal(is(milk, "Melkunie Volle melk"), true);
+  assert.equal(is(milk, "Melkunie Pap"), false);
+  assert.equal(is({ name: "Kwark perzik", brand: "Melko" }, "Melko Romige kwark perzik of aardbei"), true, "a branded product may name its flavour");
+  assert.equal(is({ name: "Kaas", brand: "Dirk" }, "Kaasfondue"), false, "a store brand goes by its name alone");
+});
+
+test("kind: hiding private names stays as wide as the words", () => {
+  for (const [line, name] of [["Melk", "Melkunie Slagroom"], ["Kaas", "Mini kaasfondue"], ["Kip", "Zwarte Kip toetje"], ["Kip", "Vega kip krokantjes"], ["Thee", "LEGO Poppenhuis thee"],
+    ["Boter", "Roomboter koekjes"], ["Wc papier", "Cadeaupapier"], ["Wc papier", "Toiletpapier"], ["Mosterd", "Kerrie, mosterd of sriracha mayonaise"]]) {
+    assert.equal(hits(line, name, {}, { loose: true }), true, `loose: ${name} for ${line}`);
+  }
+  assert.equal(productOfferMatches({ name: "Melk", brand: "Melkunie" }, { store: "Dirk", name: "Melkunie Pap" }, { loose: true }), true);
+  const hidden = hiddenOf([{ k: "i", id: "item-hidden-0001", a: "kaas", b: null }]);
+  assert.equal(rowHidden("offers", { name: "Mini kaasfondue", brand: null }, hidden), true);
+});
+
+test("relevance: the worker's fast test is never narrower than the list's matching", () => {
   const lines = ["Kipfilet", "ui", "kaas", "Halfvolle melk", "rijst", "Minoes brokken", "fruit", "ei"];
   const names = ["AH Kipfilet", "Kip drumsticks", "Rode uien", "Geitenkaas", "Kaasschaaf", "Halfvolle melk 1L", "Volle melk",
     "Zilvervliesrijst", "Rijstwafels", "Dames broek", "Fruitmand", "Scharreleieren", "Kattenbrokken"];
@@ -343,8 +406,11 @@ test("relevance: the worker's fast test agrees with the list's matching", () => 
   for (const name of names) {
     const o = { name, brand: null };
     const slow = lines.some((l) => offersFor(l, [{ ...o, valid_until: TODAY, store: "x" }]).length > 0);
-    assert.equal(test(o), slow, name);
+    if (slow) assert.equal(test(o), true, name);
   }
   assert.equal(test({ name: "Dames broek" }), false);
+  assert.equal(relevanceTest(["Kaas"])({ name: "Kaasfondue" }), true, "kept for a rule that names it, not shown on Kaas");
+  assert.equal(relevanceTest(["Wc papier"])({ name: "Toiletpapier" }), true);
+  assert.equal(relevanceTest(["Heksenkaas"])({ name: "Heks'nkaas Original" }), true);
   assert.equal(offerMatches(nameKey("kip"), { name: "Kipfilet" }), true);
 });
