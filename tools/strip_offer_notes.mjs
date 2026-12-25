@@ -10,6 +10,7 @@
 //
 // Reads /api/sync; the token comes from tools/import_ah.mjs readToken and is
 // never printed. Op ids are stable per line and note: a second --write is a replay.
+import "../private/register.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDealNote } from "../public/shared/store-prices.js";

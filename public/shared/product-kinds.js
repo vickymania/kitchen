@@ -12,7 +12,7 @@ import { nameKey } from "./ingredients.js";
 import { isBasic, recipeIngredientKeys } from "./again-scope.js";
 import { sameThing } from "./pantry.js";
 import { canonicalName } from "./item-names.js";
-import { CATEGORY_KINDS as EXCLUDED_CATEGORY_KINDS } from "./excluded-words.js";
+import { excludedCategoryKind } from "./excluded.js";
 
 export const KINDS = ["ingredient", "ready_meal", "snack", "drink", "household", "personal_care", "pet", "other"];
 
@@ -70,8 +70,6 @@ const MAIN_KINDS = {
   "huishouden": "household",
   "koken tafelen vrije tijd": "household",
   "huisdier": "pet",
-  // AH categories that only hold the household's excluded things (private word list).
-  ...EXCLUDED_CATEGORY_KINDS,
 };
 
 /** The kind AH's category says, or null. `category` is "Main > Sub" or { main, sub }. */
@@ -83,7 +81,9 @@ export function kindFromCategory(category) {
   const subKey = String(sub ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, " ").trim();
   if (subKey) for (const [re, kind] of SUB_KINDS) if (re.test(subKey)) return kind;
-  return MAIN_KINDS[nameKey(main)] ?? null;
+  const mainKey = nameKey(main);
+  // Categories that only hold the household's excluded things come from the registered list.
+  return excludedCategoryKind(mainKey) ?? MAIN_KINDS[mainKey] ?? null;
 }
 
 // Name rules for products without an AH category (typed in, a receipt photo)

@@ -17,12 +17,12 @@
 // receipt "ah-<AH receipt id>", product "ah-product-<webshop id>" (the AH id the
 // products table has no column for), purchase and op ids hashed from receipt
 // and line.
+import "../private/register.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { nameKey, parseListInput } from "../public/shared/ingredients.js";
-import { isExcluded, isExcludedLookalike } from "../public/shared/excluded.js";
-import { VAGUE_NAMES as EXCLUDED_VAGUE_NAMES } from "../public/shared/excluded-words.js";
+import { isExcluded, isExcludedLookalike, isExcludedVagueName } from "../public/shared/excluded.js";
 import { canonicalName, isGeneric, SAME } from "../public/shared/item-names.js";
 import { productKey } from "../public/shared/ops.js";
 import { addDays } from "../public/shared/shelf-life.js";
@@ -207,7 +207,7 @@ export function isOwn(receipt, owners = {}) {
 /* ------------------------------------------------------------ mapping */
 
 // Names from the old lists that are too short or too vague to match on.
-const STOP = new Set(["aa", "a4", "up", "tp", "cd", "ace", "glas", "alles", "vuur", "minoes", "cups", "soon", ...EXCLUDED_VAGUE_NAMES]);
+const STOP = new Set(["aa", "a4", "up", "tp", "cd", "ace", "glas", "alles", "vuur", "minoes", "cups", "soon"]);
 
 /**
  * The item names Thomas uses: the To Do history's titles, grouped like
@@ -219,7 +219,7 @@ export function vocabulary(titles, extra = [...Object.values(AH_ITEMS), ...Objec
   const add = (title, n = 1) => {
     if (!title || isGeneric(title) || isExcluded(title)) return;
     const { key } = canonicalName(title);
-    if (!key || STOP.has(key) || key.split(" ").length > 3) return;
+    if (!key || STOP.has(key) || isExcludedVagueName(key) || key.split(" ").length > 3) return;
     const clean = canonicalName(String(title).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim()).name;
     if (!byKey.has(key)) byKey.set(key, { key, count: 0, spellings: new Map() });
     const v = byKey.get(key);

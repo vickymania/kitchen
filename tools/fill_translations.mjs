@@ -26,6 +26,7 @@
 // translation (shown as the original until the worker refreshes it).
 // Op ids are stable, so sending a file twice is a replay. The token comes
 // from mcp/.env (tools/import_ah.mjs readToken) and is never printed.
+import "../private/register.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

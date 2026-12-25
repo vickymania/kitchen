@@ -22,6 +22,7 @@
 // The rate: the packs of every shopping day but the last (the last one is not
 // used up yet) over the days from the first to the last. The token comes from
 // mcp/.env (tools/import_ah.mjs readToken) and is never printed.
+import "../private/register.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isExcluded } from "../public/shared/excluded.js";

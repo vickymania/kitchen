@@ -21,6 +21,7 @@
 // second --write is a replay. The token comes from mcp/.env
 // (tools/import_ah.mjs readToken) and is never printed. The coordinator runs
 // it, after reading the dry run.
+import "../private/register.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { nameKey } from "../public/shared/ingredients.js";

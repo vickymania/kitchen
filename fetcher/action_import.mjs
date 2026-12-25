@@ -23,6 +23,7 @@
 // the rules do not know, stay on the receipt as kind "other" lines, like a
 // bag at AH: no product, no pantry, no "need it again" rate. The preview lists
 // them, so a consumable the rules miss can get a word here.
+import "../private/register.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

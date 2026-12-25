@@ -2,6 +2,7 @@
 // for recipes and products. The ops refuse everything else, the tap cycle is a
 // pure function (n, then the half below, then nothing), a half star is drawn
 // half full, averages keep one decimal and the database keeps the .5.
+import "./never-suggest.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeEnv } from "./d1-shim.mjs";

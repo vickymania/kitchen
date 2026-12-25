@@ -59,7 +59,9 @@ const FILES = [
   ["public/shared/recipe-links.js", "public/shared/recipe-links.js"],
   ["public/shared/offers.js", "public/shared/offers.js"],
   ["public/shared/excluded.js", "public/shared/excluded.js"],
-  ["public/shared/excluded-words.js", "public/shared/excluded-words.js"],
+  // The household's never-suggest list (private) and the hook every program here starts with.
+  ["private/excluded-words.js", "private/excluded-words.js"],
+  ["private/register.js", "private/register.js"],
   ["public/shared/ingredients.js", "public/shared/ingredients.js"],
   ["public/shared/item-names.js", "public/shared/item-names.js"],
   ["public/shared/item-find.js", "public/shared/item-find.js"],
@@ -120,6 +122,8 @@ try {
     `tar -xf - -C ~/${DIR} --no-same-owner --no-same-permissions`,
     `chmod 755 ~/${DIR}/run.sh ~/${DIR}/fetcher/review.sh`,
     `chmod 700 ~/${DIR}`,
+    // Where the list lived until it moved to private/.
+    `rm -f ~/${DIR}/public/shared/excluded-words.js`,
     `[ -f ~/${DIR}/config.env ] || cp ~/${DIR}/config.example.env ~/${DIR}/config.env`,
     ...["token", "importer-token", "reviewer-token", "ah-tokens.json", "lidl-tokens.json", "action-session.json", "kruidvat-session.json"].map((f) => `{ [ ! -f ~/${DIR}/${f} ] || chmod 600 ~/${DIR}/${f}; }`),
     `{ [ ! -d ~/${DIR}/ah-state ] || chmod 700 ~/${DIR}/ah-state; }`,

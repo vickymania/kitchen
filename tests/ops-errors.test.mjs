@@ -1,5 +1,6 @@
 // One op that breaks must not block the queue behind it (worker/ops-store.js
 // applyOps), and a loader never runs an op on a cut list of rows.
+import "./never-suggest.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import worker from "../worker/index.js";

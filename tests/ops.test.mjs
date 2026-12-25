@@ -1,3 +1,4 @@
+import "./never-suggest.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyOp, emptyState, OpError } from "../public/shared/ops.js";

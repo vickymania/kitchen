@@ -2,6 +2,7 @@
 // override (item.again, synced), and the cook deduction that goes with it:
 // the nachos lasagne against a pantry of Chips, Tortillachips, Uien, Rode ui,
 // Bosui and Puntpaprika.
+import "./never-suggest.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import worker from "../worker/index.js";

@@ -3,6 +3,7 @@
 // refuse 0, 11 and non-integers, averages and "beste koop" read the new scale,
 // the wizard weight keeps its old strength (2 = -1, 6 = 0, 10 = +1) and the
 // screen texts say ten.
+import "./never-suggest.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";

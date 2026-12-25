@@ -2,6 +2,7 @@
 // lang houdbare melk goed is?"): product.shelf and its precedence over the
 // item, the estimates and opened packs that follow the product, the admin
 // batch for the prepared map, and what that batch writes on D1.
+import "./never-suggest.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import worker from "../worker/index.js";

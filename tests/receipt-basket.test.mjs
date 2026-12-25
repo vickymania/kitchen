@@ -4,6 +4,7 @@
 // 20-11-2026 also an open line made on or before that day (30 days at most;
 // one made after it stays), never a line from another trip. In the engine and
 // on D1.
+import "./never-suggest.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import worker from "../worker/index.js";

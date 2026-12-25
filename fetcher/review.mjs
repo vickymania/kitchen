@@ -27,6 +27,7 @@
 //
 // No token is ever printed or logged, and Claude never sees one: the MCP
 // server reads the token file itself (KITCHEN_TOKEN_FILE).
+import "../private/register.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

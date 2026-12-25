@@ -9,6 +9,7 @@
 // token). Ids are derived from the To Do ids, so running it twice updates the
 // same recipes instead of making copies. Photos come from
 // migration/export/photos-small/ (tools/resize_photos.py).
+import "../private/register.js";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";

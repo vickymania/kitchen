@@ -1,5 +1,6 @@
 // The worker end to end: real handlers, real migration, real op engine, on
 // the D1 stand-in from tests/d1-shim.mjs.
+import "./never-suggest.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import worker from "../worker/index.js";

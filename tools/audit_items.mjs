@@ -19,6 +19,7 @@
 // (tools/ah_items.mjs) maps to its current item is reported, never moved.
 // Only preferences the AH import made (its own ids) are changed; one a person
 // chose stays. The Bearer token comes from mcp/.env and is never printed.
+import "../private/register.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

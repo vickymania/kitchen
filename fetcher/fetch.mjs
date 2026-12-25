@@ -16,6 +16,7 @@
 // last good push per store are in ./offers-state.json. A failed store makes
 // the exit code 1.
 // The token is never printed, logged or sent anywhere but KITCHEN_ORIGIN.
+import "../private/register.js";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";

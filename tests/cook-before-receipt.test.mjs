@@ -4,6 +4,7 @@
 // paid by a receipt purchase within PENDING_DAYS, undone with the cook. The
 // prompt: cookPrompts (pure), the rows the engine writes on a tick or a
 // receipt, and "nog niet" synced through recipe.cook_prompt.
+import "./never-suggest.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import worker from "../worker/index.js";

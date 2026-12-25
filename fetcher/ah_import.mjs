@@ -15,6 +15,7 @@
 // made by fetcher/ah-login.mjs on the PC), importer-token, and ah-state/ (the
 // cache and sent.json, seeded once by fetcher/ah-seed.mjs). No token is ever
 // printed or logged.
+import "../private/register.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

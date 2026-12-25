@@ -10,6 +10,7 @@
 // bootstrap writes them), or with KITCHEN_TOKEN_FILE set only that file's
 // token (the home server's nightly check). Register once:
 //   claude mcp add --scope user kitchen -- node "<path>/kitchen/mcp/server.mjs"
+import "../private/register.js";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
@@ -18,7 +19,7 @@ import { randomBytes } from "node:crypto";
 import { parseListInput, parseAmount, scaleIngredient, amountOf, nameKey, formatQty } from "../public/shared/ingredients.js";
 import { parseRecipeText } from "../public/shared/recipe-text.js";
 import { dueItems, localToday } from "../public/shared/intervals.js";
-import { isExcluded } from "../public/shared/excluded.js";
+import { isExcluded, requireExcludedWords } from "../public/shared/excluded.js";
 import { currentOffers, offerMatches, productOfferMatches, isCoupon, brandedName } from "../public/shared/offers.js";
 import { resolveProduct, preferencesOf } from "../public/shared/preferences.js";
 import { canonicalStore, sameStore } from "../public/shared/stores.js";
@@ -57,6 +58,9 @@ function readIds(file) {
   }
 }
 import { starsByRecipe, STARS_NEUTRAL, STARS_MAX } from "../public/shared/recipe-ratings.js";
+
+// No never-suggest list, no server: better down than unfiltered.
+requireExcludedWords();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 

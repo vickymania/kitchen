@@ -1,9 +1,14 @@
 // One worker serves both apps. The host name decides which page "/" is:
 // recipes.vexed.works gets recipes.html, groceries.vexed.works gets
 // groceries.html. Both share the API, the database and the files in public/.
+import "../private/register.js";
 import { handleApi, json, otherAppOrigin } from "./api.js";
 import { authenticate } from "./auth.js";
 import { servePhoto } from "./photos.js";
+import { requireExcludedWords } from "../public/shared/excluded.js";
+
+// No never-suggest list, no worker: better down than unfiltered.
+requireExcludedWords();
 
 export function appFor(url) {
   return new URL(url).hostname.startsWith("groceries.") ? "groceries" : "recipes";

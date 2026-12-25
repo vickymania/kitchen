@@ -21,6 +21,7 @@
 // Coupons are only read and shown. Activating one stays Thomas's tap in the
 // Lidl Plus app; nothing here can activate one (fetcher/lidl_client.mjs has
 // no such call).
+import "../private/register.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

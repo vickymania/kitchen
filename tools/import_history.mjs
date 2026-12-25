@@ -10,6 +10,7 @@
 // are personal data and stay out of git. --push takes the Bearer token from
 // KITCHEN_TOKEN or mcp/.env, like tools/import_todo.mjs. Ids come from the
 // line itself, so a second run sends the same ops and changes nothing.
+import "../private/register.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

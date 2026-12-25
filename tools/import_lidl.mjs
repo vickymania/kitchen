@@ -19,6 +19,7 @@
 // instead; both are read. Ids: receipt "lidl-<Lidl id>", product
 // "lidl-product-<article>" (or "lidl-name-<till name>"), purchases and ops
 // hashed from receipt and line, so a second run changes nothing.
+import "../private/register.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

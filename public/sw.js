@@ -75,7 +75,6 @@ const SHELL = [
   "/shared/recipe-import.js",
   "/shared/ops.js",
   "/shared/excluded.js",
-  "/shared/excluded-words.js",
   "/shared/labels.js",
   "/shared/wizard.js",
   "/shared/pantry.js",

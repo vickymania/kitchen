@@ -1,6 +1,7 @@
 // Recipe stats and sorting (30-10-2026): how often a recipe was
 // cooked (total and per person, tombstones out, one day once) and every order
 // of the recipe book, with unrated / no-time / never-cooked items last.
+import "./never-suggest.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cookStats, recipeCooks, recipeMinutes, sortRecipes, starsByRecipe, SORT_MODES } from "../public/shared/recipe-ratings.js";

@@ -25,6 +25,7 @@
 // importer-token (made by "node fetcher/ah_import.mjs pair"),
 // prices-state.json (the last day sent) and prices-cache.json.gz (that day's
 // filtered rows; never in git). No token is ever printed or logged.
+import "../private/register.js";
 import fs from "node:fs";
 import zlib from "node:zlib";
 import path from "node:path";

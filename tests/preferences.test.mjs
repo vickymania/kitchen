@@ -429,7 +429,7 @@ test("fetcher files: every shared file the copied files import goes along", () =
   for (const from of [...copied].filter((f) => /\.m?js$/.test(f) && fs.existsSync(path.join(root, f)))) {
     const src = fs.readFileSync(path.join(root, from), "utf8");
     // Static imports and relative dynamic ones (import_ah.mjs loads ah_pull.mjs so).
-    for (const [, rel] of src.matchAll(/(?:from |import\()"(\.{1,2}\/[^"]+)"/g)) {
+    for (const [, rel] of src.matchAll(/(?:from |^import |import\()"(\.{1,2}\/[^"]+)"/gm)) {
       const target = path.relative(root, path.resolve(path.dirname(path.join(root, from)), rel)).replace(/\\/g, "/");
       assert.ok(copied.has(target), `${from} imports ${target}, which fetcher/deploy.mjs does not copy`);
     }

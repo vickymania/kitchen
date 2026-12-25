@@ -2,6 +2,7 @@
 // "Pastapotje HenkTorino" are sold only at Lidl. The flag on the product, its
 // checks, the rows on D1, which product a line resolves to, the list's
 // groups, no cheaper-store hint, and offers only from that store.
+import "./never-suggest.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import worker from "../worker/index.js";

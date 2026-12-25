@@ -11,6 +11,7 @@
 // Read-only: it never sends an op. The Bearer token comes from mcp/.env
 // (readToken of tools/import_ah.mjs) and is never printed. The report holds
 // recipe text, so it goes to migration/export/ (git-ignored).
+import "../private/register.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

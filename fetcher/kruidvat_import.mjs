@@ -24,6 +24,7 @@
 // dryers, scales, thermometers... `DURABLE`) and every other section (gifts,
 // toys, photo prints, electronics, home) stay on the receipt as kind "other"
 // lines: no product, no pantry row, no "need it again" rate.
+import "../private/register.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

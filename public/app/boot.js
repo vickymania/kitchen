@@ -2,7 +2,7 @@
 // <body data-app> says which one is running.
 import "./theme.js";
 import { api, isOffline } from "./api.js";
-import { toast } from "./dom.js";
+import { h, toast } from "./dom.js";
 import { setLocale, t, applyI18n } from "./i18n.js";
 import * as store from "./store.js";
 import { mountPairing, consumeHandoff, consumeInvite } from "./pairing.js";
@@ -103,6 +103,28 @@ function showPairing() {
   unmount = mountPairing(main);
 }
 
+/**
+ * Signed in, but without the household's never-suggest list (offline right
+ * after the update that brought it): say a connection is needed and ask again
+ * until it is there. No screen shows unfiltered. Null: no longer paired.
+ */
+async function waitForFilter(askMe) {
+  main.replaceChildren(h("p", { class: "empty wrap" }, t("settings.needs_connection")));
+  for (;;) {
+    await new Promise((resolve) => {
+      const timer = setTimeout(done, 5000);
+      function done() {
+        clearTimeout(timer);
+        window.removeEventListener("online", done);
+        resolve();
+      }
+      window.addEventListener("online", done);
+    });
+    const me = await askMe();
+    if (!me || store.hasFilter()) return me;
+  }
+}
+
 async function start() {
   await store.init();
   const cached = store.getMe();
@@ -129,6 +151,7 @@ async function start() {
   // An invite on a device that is linked already stays unused, for the phone it was meant for.
   if (me && invite) toast(t("pair.already_linked"));
   if (!me && invite && (await consumeInvite(invite))) me = await askMe();
+  if (me && !store.hasFilter()) me = await waitForFilter(askMe);
   if (!me) {
     await store.forget();
     showPairing();

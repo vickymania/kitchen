@@ -2,6 +2,7 @@
 // clears, skip only answers the question), the household average, "Hoe was
 // <recipe> gisteren?" the day after a cook (once, skippable), the stars in the
 // wizard's ranking and in the MCP recipe tools' ranking.
+import "./never-suggest.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import worker from "../worker/index.js";

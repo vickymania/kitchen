@@ -1,8 +1,8 @@
 // The never-suggest list the tests use. The household's own word list is
-// private data (public/shared/excluded-words.js), so the tests bring a
+// private data (private/excluded-words.js), so the tests bring a
 // made-up one: sprouts, the brand "Groenhof" and the brand "Groene Ster".
 // Import it first; tests/mcp.test.mjs also preloads it into the MCP server.
-import { useExcludedWords } from "../public/shared/excluded.js";
+import { setExcludedWords } from "../public/shared/excluded.js";
 
 export const TEST_EXCLUDED = {
   WORDS: ["spruitjes", "spruitje", "spruiten", "groenhof"],
@@ -11,4 +11,4 @@ export const TEST_EXCLUDED = {
   LOOKALIKE: /\bspruitsmaak\b/i,
 };
 
-useExcludedWords(TEST_EXCLUDED);
+setExcludedWords(TEST_EXCLUDED);

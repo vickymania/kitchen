@@ -10,6 +10,7 @@
 // history-titles.json: Thomas's To Do item names (titles only), the import's
 // vocabulary, so the server names items as the PC did. preview.txt stays.
 // An existing ah-state/sent.json on the server is never replaced without --force.
+import "../private/register.js";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

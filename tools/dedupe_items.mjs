@@ -42,6 +42,7 @@
 //
 // The grouping itself lives in public/shared/dedupe.js (the nightly check
 // and the worker use the same rules); this file is the CLI around it.
+import "../private/register.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { applyOp, emptyState, KINDS, OpError } from "../public/shared/ops.js";
