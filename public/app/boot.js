@@ -1,7 +1,7 @@
 // Entry point of both apps. recipes.html and groceries.html load this file;
 // <body data-app> says which one is running.
 import "./theme.js";
-import { api, isOffline } from "./api.js";
+import { api, ApiError } from "./api.js";
 import { h, toast } from "./dom.js";
 import { setLocale, t, applyI18n } from "./i18n.js";
 import * as store from "./store.js";
@@ -141,7 +141,9 @@ async function start() {
       await store.setMe(fresh);
       return fresh;
     } catch (e) {
-      return isOffline(e) ? cached : null;     // null: the server says not paired
+      // Only a plain "no" means not paired. A server error or no network keeps what this
+      // device knows: forgetting would also throw away changes that are not sent yet.
+      return e instanceof ApiError && (e.status === 401 || e.status === 403) ? null : cached;
     }
   };
   let me = await askMe();
