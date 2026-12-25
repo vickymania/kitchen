@@ -90,7 +90,7 @@ export const compactKey = (name) => nameKey(name).replace(/ /g, "");
 // word -> what comes before it in a compound that is another product
 // ("kokos" + "melk"). A longer front counts too ("kruidenroom" ends in "room").
 const OTHER_BEFORE = {
-  melk: ["kokos", "chocolade", "choco", "amandel", "haver", "soja", "rijst", "cashew", "hazelnoot", "noten", "erwten", "spelt",
+  melk: ["kokos", "opvolg", "peuter", "dreumes", "baby", "zuigelingen", "chocolade", "choco", "amandel", "haver", "soja", "rijst", "cashew", "hazelnoot", "noten", "erwten", "spelt",
     "vanille", "aardbeien", "aardbei", "bananen", "banaan", "koffie", "condens", "karne", "katten"],
   kaas: ["pinda", "room", "lever", "vlees"],
   boter: ["pinda", "noten", "amandel", "cashew", "cacao", "kruiden", "knoflook", "speculoos"],
