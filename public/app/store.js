@@ -10,6 +10,7 @@
 // their place, so a screen never flickers back to the old state.
 import { applyOp, emptyState, KINDS, kindsSignature, startRev } from "../shared/ops.js";
 import { NO_WORDS, setExcludedWords } from "../shared/excluded.js";
+import { NO_NAMES, setHouseholdNames } from "../shared/item-names.js";
 import { api, isOffline } from "./api.js";
 import { newId } from "./dom.js";
 
@@ -28,10 +29,14 @@ const status = { online: navigator.onLine, syncing: false, lastSync: null, pendi
 const listeners = new Set();
 const errorListeners = new Set();
 
-// The household's never-suggest list comes with `me` (GET /api/me) and is kept
-// in it, so it works offline and goes with everything else in forget().
-const registerWords = () => setExcludedWords(me?.excluded_words ?? NO_WORDS);
-registerWords();
+// The household's never-suggest list and its own names come with `me`
+// (GET /api/me) and are kept in it, so they work offline and go with
+// everything else in forget().
+function registerPrivate() {
+  setExcludedWords(me?.excluded_words ?? NO_WORDS);
+  setHouseholdNames(me?.household_names ?? NO_NAMES);
+}
+registerPrivate();
 
 // ------------------------------------------------------------ IndexedDB
 
@@ -112,10 +117,10 @@ export const getMe = () => me;
 export const isGuest = () => Boolean(me?.member?.recipes_only);
 /**
  * May a screen show household data? Not before this device has the
- * never-suggest list (a copy of `me` from before the list came with it). A
- * guest gets no list and needs none.
+ * never-suggest list and the household's names (a copy of `me` from before they
+ * came with it). A guest gets neither and needs none.
  */
-export const hasFilter = () => isGuest() || Boolean(me?.excluded_words);
+export const hasFilter = () => isGuest() || Boolean(me?.excluded_words && me?.household_names);
 export const getStatus = () => status;
 
 /** Called with (code, op) when the worker refuses one of this device's ops. */
@@ -141,7 +146,7 @@ export async function init() {
   } catch {
     // Private mode or storage blocked: the app still works while it is open.
   }
-  registerWords();
+  registerPrivate();
   recompute();
   window.addEventListener("online", () => {
     status.online = true;
@@ -157,11 +162,12 @@ export async function init() {
 }
 
 export async function setMe(value) {
-  const before = JSON.stringify(me?.excluded_words);
+  const privateData = () => JSON.stringify([me?.excluded_words, me?.household_names]);
+  const before = privateData();
   me = value;
-  if (JSON.stringify(me?.excluded_words) !== before) {
-    registerWords();
-    // A new view: what was worked out from the old one used the old list.
+  if (privateData() !== before) {
+    registerPrivate();
+    // A new view: what was worked out from the old one used the old lists.
     recompute({ force: true });
   }
   await idbSet("me", value).catch(() => {});
@@ -172,7 +178,7 @@ export async function forget() {
   server = { rev: 0, state: emptyState() };
   outbox = [];
   me = null;
-  registerWords();
+  registerPrivate();
   await idbClear().catch(() => {});
   // The service worker keeps recipe photos for offline use (public/sw.js).
   await globalThis.caches?.delete("kitchen-photos").catch(() => {});

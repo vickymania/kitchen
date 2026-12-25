@@ -20,6 +20,7 @@ import { parseListInput, parseAmount, scaleIngredient, amountOf, nameKey, format
 import { parseRecipeText } from "../public/shared/recipe-text.js";
 import { dueItems, localToday } from "../public/shared/intervals.js";
 import { isExcluded, requireExcludedWords } from "../public/shared/excluded.js";
+import { householdNamesJson } from "../public/shared/item-names.js";
 import { currentOffers, offerMatches, productOfferMatches, isCoupon, brandedName } from "../public/shared/offers.js";
 import { resolveProduct, preferencesOf } from "../public/shared/preferences.js";
 import { canonicalStore, sameStore } from "../public/shared/stores.js";
@@ -59,8 +60,9 @@ function readIds(file) {
 }
 import { starsByRecipe, STARS_NEUTRAL, STARS_MAX } from "../public/shared/recipe-ratings.js";
 
-// No never-suggest list, no server: better down than unfiltered.
+// No never-suggest list or household names, no server: better down than unfiltered.
 requireExcludedWords();
+householdNamesJson();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 

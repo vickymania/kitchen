@@ -6,7 +6,7 @@
 // the same items give the same groups everywhere. The rules themselves are
 // described at the top of tools/dedupe_items.mjs.
 import { nameKey, splitPrep } from "./ingredients.js";
-import { canonicalName, GENERIC } from "./item-names.js";
+import { canonicalName, isGenericKey } from "./item-names.js";
 import { numberForms, VARIETIES } from "./ingredient-match.js";
 import { isExcluded, isExcludedLookalike } from "./excluded.js";
 import { apartPair } from "./ops.js";
@@ -330,10 +330,10 @@ export function planGroups(data, { targets = [], excludes = [], apart = new Set(
   const ids = Object.keys(facts).filter((id) => {
     const name = facts[id].item.name;
     // A private item is nobody's duplicate: it is left out of every group.
-    return !facts[id].item.private_to && !isExcluded(name) && !isExcludedLookalike(name) && !GENERIC.has(nameKey(name)) && !left.has(nameKey(name));
+    return !facts[id].item.private_to && !isExcluded(name) && !isExcludedLookalike(name) && !isGenericKey(nameKey(name)) && !left.has(nameKey(name));
   }).sort();
   const clean = Object.fromEntries(ids.map((id) => [id, cleanName(facts[id].item.name)]));
-  const usable = ids.filter((id) => clean[id].compact && !GENERIC.has(clean[id].key) && !clean[id].several);
+  const usable = ids.filter((id) => clean[id].compact && !isGenericKey(clean[id].key) && !clean[id].several);
   const leaves = ids.filter((id) => clean[id].several);
 
   // Union-find twice: clear links, then clear + doubt (the families).
@@ -431,7 +431,7 @@ export function planGroups(data, { targets = [], excludes = [], apart = new Set(
     const hits = new Set();
     for (const part of clean[id].several) {
       const c = cleanName(part);
-      if (!c.compact || GENERIC.has(c.key)) continue;
+      if (!c.compact || isGenericKey(c.key)) continue;
       for (const k of formsOf(c.compact)) if (byCompact.has(k)) hits.add(find(family, anchorOf(k)));
     }
     if (hits.size === 1) leafOf.set(id, [...hits][0]);
@@ -515,7 +515,7 @@ export const NIGHTLY_REMOVE_MAX = 10;
 /** The compact keys a name stands for by the CLEAR rules alone, or null when it has a doubt word, a purpose, several things or is generic. */
 function clearForms(name) {
   const c = cleanName(name);
-  if (!c.compact || c.doubt.length || c.several || GENERIC.has(c.key) || GENERIC.has(nameKey(name))) return null;
+  if (!c.compact || c.doubt.length || c.several || isGenericKey(c.key) || isGenericKey(nameKey(name))) return null;
   const out = new Set();
   const add = (k) => { for (const f of [k, ...numberForms(k)]) out.add(f); };
   add(c.compact);

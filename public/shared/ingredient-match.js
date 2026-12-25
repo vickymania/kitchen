@@ -29,7 +29,7 @@
 // 30-10-2026: "nasi of wokgroenten" took the wokgroenten); else nothing, and
 // cooking takes nothing for it.
 import { nameKey, splitPrep } from "./ingredients.js";
-import { canonicalName, GENERIC } from "./item-names.js";
+import { canonicalName, isGenericKey } from "./item-names.js";
 import { findItem, aliasTarget } from "./item-find.js";
 import { dutchNames } from "./ingredient-lexicon.js";
 
@@ -134,7 +134,7 @@ export function matchKeys(name) {
   const seen = new Set();
   const push = (key, how) => {
     const k = String(key ?? "").replace(/\s+/g, " ").trim();
-    if (!k || seen.has(k) || GENERIC.has(k)) return;
+    if (!k || seen.has(k) || isGenericKey(k)) return;
     seen.add(k);
     out.push({ key: k, how });
     const same = canonicalName(k).key;

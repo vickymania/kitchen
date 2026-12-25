@@ -45,7 +45,7 @@ one commit here, with no history in between.
 |---|---|
 | Worker (routes, auth, D1, photos in KV, Claude calls) | `worker/` |
 | Shared logic (op engine, pantry, deals, suggestions), used by browser, worker and tools | `public/shared/` |
-| Browser app (no build step, plain ES modules) | `public/app/`, `public/*.html`, `public/sw.js` |
+| Browser app (plain ES modules, no bundler; a deploy only strips the comments) | `public/app/`, `public/*.html`, `public/sw.js` |
 | Database schema | `migrations/` (Cloudflare D1, SQLite) |
 | Home-server fetcher (deals, receipts) | `fetcher/` (Node 22, no dependencies) |
 | One-off and import tools | `tools/` |
@@ -87,8 +87,9 @@ or a new person: `node tools/admin.mjs code`.
 2. Put their ids and your two host names in `wrangler.jsonc`.
 3. For the Claude features (receipt photos, recipe import, labels, shelf
    lives): `npx wrangler secret put ANTHROPIC_API_KEY`. Never put the key in a file.
-4. Commit, then `node tools/deploy.mjs`: it runs the tests, applies the
-   migrations and deploys with the commit as the build id, so the phones'
+4. Commit, then `node tools/deploy.mjs`: it runs the tests, builds
+   `dist/site` (`public/` without its comments, `tools/build_site.mjs`; that is
+   what the site serves), applies the migrations and deploys with the commit as the build id, so the phones'
    service workers pick up the new version.
 5. `node tools/admin.mjs bootstrap --name <you> --household <name>` once.
 

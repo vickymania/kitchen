@@ -1,7 +1,7 @@
 // Phase 2: products, ratings, receipts, purchases and the "need it again"
 // timers. The engine on its own, then the worker end to end on the D1 stand-in.
 // The Claude API is never called: globalThis.fetch is replaced per test.
-import "./never-suggest.mjs";
+import { TEST_NAMES } from "./never-suggest.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import worker from "../worker/index.js";
@@ -354,9 +354,8 @@ test("receipt route: limited per household per day", async () => {
 });
 
 test("item names: every tuna line counts as the cat's tuna item", async () => {
-  const { canonicalName, SAME } = await import("../public/shared/item-names.js");
-  const catTuna = SAME.tonijn; // the cat's name is household data, kept in the code's table
-  assert.notEqual(catTuna, "Tonijn");
+  const { canonicalName } = await import("../public/shared/item-names.js");
+  const catTuna = TEST_NAMES.SAME.tonijn; // the real one is private data (private/household-names.js)
   for (const n of ["Tonijn", "Tuna", "Tonijn in olie", "tuna olijfolie", catTuna]) {
     assert.equal(canonicalName(n).name, catTuna, n);
   }

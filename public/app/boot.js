@@ -104,9 +104,9 @@ function showPairing() {
 }
 
 /**
- * Signed in, but without the household's never-suggest list (offline right
- * after the update that brought it): say a connection is needed and ask again
- * until it is there. No screen shows unfiltered. Null: no longer paired.
+ * Signed in, but without the household's never-suggest list or names (offline
+ * right after the update that brought them): say a connection is needed and ask again
+ * until they are there. No screen shows unfiltered. Null: no longer paired.
  */
 async function waitForFilter(askMe) {
   main.replaceChildren(h("p", { class: "empty wrap" }, t("settings.needs_connection")));

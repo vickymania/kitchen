@@ -23,7 +23,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { nameKey, parseListInput } from "../public/shared/ingredients.js";
 import { isExcluded, isExcludedLookalike, isExcludedVagueName } from "../public/shared/excluded.js";
-import { canonicalName, isGeneric, SAME } from "../public/shared/item-names.js";
+import { canonicalName, canonicalNames, isGeneric } from "../public/shared/item-names.js";
 import { productKey } from "../public/shared/ops.js";
 import { addDays } from "../public/shared/shelf-life.js";
 import { stableId } from "./import_todo.mjs";
@@ -229,7 +229,7 @@ export function vocabulary(titles, extra = [...Object.values(AH_ITEMS), ...Objec
   };
   for (const t of titles) add(t);
   // The names this import itself maps to count too, so the long tail finds them.
-  for (const name of new Set([...Object.values(SAME), ...extra])) add(name, 0);
+  for (const name of new Set([...canonicalNames(), ...extra])) add(name, 0);
   const out = new Map();
   for (const [key, v] of byKey) {
     const name = [...v.spellings].sort((a, b) => b[1] - a[1])[0][0];

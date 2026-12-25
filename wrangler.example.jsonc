@@ -5,7 +5,9 @@
   "main": "worker/index.js",
   "compatibility_date": "2026-08-01",
   "assets": {
-    "directory": "public",
+    // public/ without its comments, made by tools/build_site.mjs (deploy.mjs
+    // runs it). The site serves every file here to anyone.
+    "directory": "dist/site",
     "binding": "ASSETS",
     // The worker answers every request first: "/" depends on the host, and
     // /api and /photos need the device check.
@@ -34,6 +36,8 @@
     // are not, so they are repeated.
     "dev": {
       "routes": [],
+      // The source files themselves: no build step while developing.
+      "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
       "d1_databases": [
         { "binding": "DB", "database_name": "kitchen", "database_id": "<your-d1-database-id>", "migrations_dir": "migrations" }
       ],

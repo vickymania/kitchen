@@ -11,7 +11,7 @@
 import { nameKey } from "./ingredients.js";
 import { isBasic, recipeIngredientKeys } from "./again-scope.js";
 import { sameThing } from "./pantry.js";
-import { canonicalName } from "./item-names.js";
+import { canonicalName, householdKind } from "./item-names.js";
 import { excludedCategoryKind } from "./excluded.js";
 
 export const KINDS = ["ingredient", "ready_meal", "snack", "drink", "household", "personal_care", "pet", "other"];
@@ -95,7 +95,7 @@ const NAME_RULES = [
   // Cooking mixes and seasonings are ingredients, whatever dish they name.
   [/\b(maaltijdmix(?:en)?|kruidenmix|mix|snack(?:tomaten|tomaatjes|komkommers?|paprikas?)|snoep(?:tomaten|tomaatjes|groenten?)|wereldgerechten|bouillon\w*|citroensap|limoensap|kokosmelk|kookroom|suiker|zoetstof|lange vingers|pijnboompitten|tortillachips|nachochips|paneermeel|loempiavellen|wraps?|tortilla s?)\b/, "ingredient"],
   [/\b(tandpasta|tandenborstel\w*|deo\w*|douchegel|shampoo|conditioner|zeep|handzeep|scheer\w*|maandverband|tampons?|flosdraad|mondwater|paracetamol|ibuprofen|pleisters?|zonnebrand\w*|vitamine\w*|neusspray|wattenstaafjes|condooms?|glijmiddel|bodylotion|douche\w*|eau de toilette|zuigtablet\w*|kauwtablet\w*|bruistablet\w*|keelspray|hoest\w*|neusinhaler|supplementen|amylmetacresol|dampo|nicotine|nicorette|dagcreme|nachtcreme|haarspray|gezichts\w*)\b/, "personal_care"],
-  [/\b(katten\w*|kattenbak\w*|kattengrind|hondenvoer|honden\w*|whiskas|sheba|felix|minoes eten|kattenmelk|dierenvoer)\b/, "pet"],
+  [/\b(katten\w*|kattenbak\w*|kattengrind|hondenvoer|honden\w*|whiskas|sheba|felix|kattenmelk|dierenvoer)\b/, "pet"],
   [/\b(toiletpapier|keukenpapier|tissues|afwasmiddel|afwasborstel|vaatwas\w*|wasmiddel|waspods|wasverzachter|vuilniszak\w*|pedaalemmerzak\w*|afvalzak\w*|allesreiniger|reiniger|schoonmaak\w*|sponzen|spons|bleek\w*|toiletblok\w*|luchtverfrisser\w*|batterij\w*|lucifers|aansteker\w*|theelicht\w*|kaars\w*|aluminiumfolie|vershoudfolie|bakpapier|diepvrieszak\w*|boterhamzak\w*|treksluitzak\w*|servetten|houtskool|aanmaakblokjes|vochtige doekjes|vochtig toiletpapier|vochtig tp|dweil\w*|vlekverwijderaar)\b/, "household"],
   // Cups and ready meals before the ingredients they are made of.
   [/\b(goodpasta|pasta ?beker\w*|pastapot\w*|noedelbeker\w*|noodle ?cup|cup a soup|kopsoep|noedelsoep|soep in zak|maaltijd\w*|kant en klaar|\w*ovenschotels?|gourmetschotels?|\w*gebraad|magnetronmaaltijd|pizza\w*|lasagne bolognese|bapao|pannenkoeken|poffertjes|quiche|maaltijdsalade|belegd broodje|wrap kip|sandwich\w*|pot noodle|unox pasta|unox noodles|goodnoodles|good noodles|cup noodles|noodle bowl|noodle cup|soep in blik)\b/, "ready_meal"],
@@ -112,6 +112,9 @@ export function kindFromName(name, brand = "") {
   const head = String(name ?? "").split(/\s+(?:met|in|op|uit|voor)\s+/i)[0];
   const key = nameKey(`${brand ?? ""} ${head}`);
   if (!key) return null;
+  // The household's own names (registered, never in this file) come first.
+  const own = householdKind(key);
+  if (own) return own;
   for (const [re, kind] of NAME_RULES) if (re.test(key)) return kind;
   return null;
 }

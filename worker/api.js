@@ -15,6 +15,7 @@ import { translateRecipes } from "./translate.js";
 import { syncOffers } from "./offers.js";
 import { parseListInput } from "../public/shared/ingredients.js";
 import { isExcluded, isExcludedLookalike, excludedWordsJson } from "../public/shared/excluded.js";
+import { householdNamesJson } from "../public/shared/item-names.js";
 import { mergeProblem, junkItem, apartKey, NIGHTLY_MERGE_MAX, NIGHTLY_REMOVE_MAX } from "../public/shared/dedupe.js";
 import { nameKey } from "../public/shared/ingredients.js";
 import { takeSome } from "./claude.js";
@@ -136,9 +137,9 @@ async function pairDevice({ request, env, url, body }) {
 
 /**
  * Who this device is, asked at every start of the app. It carries the
- * household's never-suggest list, private data no static file may hold, for
- * the filters that run on the phone. A recipes-only person never gets it: his
- * data (GUEST_SYNCED) holds nothing the filter works on.
+ * household's never-suggest list and its own names, private data no static
+ * file may hold, for what runs on the phone. A recipes-only person never gets
+ * them: his data (GUEST_SYNCED) holds no items or purchases they work on.
  */
 async function me({ env, url, who }) {
   const household = await env.DB.prepare("SELECT id, name FROM households WHERE id = ?").bind(who.householdId).first();
@@ -147,7 +148,7 @@ async function me({ env, url, who }) {
     household,
     device_id: who.deviceId,
     other_app: who.recipesOnly ? null : otherAppOrigin(url),
-    ...(who.recipesOnly ? {} : { excluded_words: excludedWordsJson() }),
+    ...(who.recipesOnly ? {} : { excluded_words: excludedWordsJson(), household_names: householdNamesJson() }),
   });
 }
 

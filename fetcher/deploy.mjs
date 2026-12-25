@@ -59,8 +59,9 @@ const FILES = [
   ["public/shared/recipe-links.js", "public/shared/recipe-links.js"],
   ["public/shared/offers.js", "public/shared/offers.js"],
   ["public/shared/excluded.js", "public/shared/excluded.js"],
-  // The household's never-suggest list (private) and the hook every program here starts with.
+  // The household's never-suggest list and names (private) and the hook every program here starts with.
   ["private/excluded-words.js", "private/excluded-words.js"],
+  ["private/household-names.js", "private/household-names.js"],
   ["private/register.js", "private/register.js"],
   ["public/shared/ingredients.js", "public/shared/ingredients.js"],
   ["public/shared/item-names.js", "public/shared/item-names.js"],

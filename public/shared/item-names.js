@@ -6,7 +6,7 @@ import { nameKey } from "./ingredients.js";
 // Lines of the old To Do lists that are no product (a meal, a catch-all, a note), so they never get a timer.
 export const GENERIC = new Set([
   "eten", "drinken", "drankje", "ontbijt", "lunch", "diner", "avondeten", "avond eten",
-  "boodschappen", "fruit", "vlees", "beleg", "snack", "snacks", "i love you",
+  "boodschappen", "fruit", "vlees", "beleg", "snack", "snacks",
 ]);
 
 // Names of one and the same product, mapped to the one name it is shown and counted under.
@@ -30,8 +30,6 @@ export const SAME = {
   groentenbouillon: "Groentebouillon",
   "vochtig tp": "Vochtig toiletpapier",
   "vochtig toiletpapier": "Vochtig toiletpapier",
-  "minoes eten": "Minoes eten",
-  "eten minoes": "Minoes eten",
   bosui: "Bosui",
   "lente ui": "Bosui",
   lenteui: "Bosui",
@@ -42,26 +40,53 @@ export const SAME = {
   bollen: "Bollen",
   bolletjes: "Bollen",
   bolletje: "Bollen",
-  brokken: "Minoes brokken",
-  brokkenjongen: "Minoes brokken",
-  "brokken jongen": "Minoes brokken",
-  "brok voor jongen": "Minoes brokken",
-  "minoes brokken": "Minoes brokken",
-  pluizebolbrokkenman: "Minoes brokken",
-  kattenbrokjes: "Minoes brokken",
-  "kattenbrokjes soon": "Minoes brokken",
   sap: "Sapje",
   sapje: "Sapje",
-  // Every tin of tuna is for Minoes, the cat (28-10-2026).
-  minoestuna: "Minoestuna",
-  tonijn: "Minoestuna",
-  tuna: "Minoestuna",
-  "tonijn in olie": "Minoestuna",
-  "tuna olijfolie": "Minoestuna",
 };
 
+// Names that only mean something in this household (the pet's food, an old
+// list's in-joke) are private data and this file is served to anyone, so they
+// are not here. Like the never-suggest list (excluded.js) whoever starts
+// registers them: private/register.js on servers and in tools,
+// public/app/store.js on a phone (they come with GET /api/me),
+// tests/never-suggest.mjs in the tests. Unlike that list, asking without them
+// is fine: the generic tables above answer alone.
+
+/** No household names: a browser that is not paired, or a guest's. */
+export const NO_NAMES = Object.freeze({ SAME: {}, GENERIC: [], KINDS: {} });
+
+let household = null;
+let same = new Map(Object.entries(SAME));
+let generic = GENERIC;
+let kinds = [];
+
+/** Register the household's names (a module's exports or the answer of householdNamesJson). */
+export function setHouseholdNames(names) {
+  if (!names?.SAME || typeof names.SAME !== "object") throw new Error("household names: SAME is missing");
+  household = { SAME: { ...names.SAME }, GENERIC: [...(names.GENERIC ?? [])], KINDS: { ...(names.KINDS ?? {}) } };
+  same = new Map([...Object.entries(SAME), ...Object.entries(household.SAME)]);
+  generic = new Set([...GENERIC, ...household.GENERIC]);
+  kinds = Object.entries(household.KINDS);
+}
+
+export const hasHouseholdNames = () => household !== null;
+
+/** The registered names, as plain JSON for a phone; throws when there are none. Servers call it at start. */
+export function householdNamesJson() {
+  if (!household) throw new Error("The household names are not registered: import private/register.js first.");
+  return household;
+}
+
+/** Every name products are shown under (the values of SAME, the household's included). */
+export const canonicalNames = () => [...new Set(same.values())];
+
+/** The kind the household gives a name key ("cat snack" is "pet"), or null (product-kinds.js). */
+export const householdKind = (key) => kinds.find(([words]) => ` ${key} `.includes(` ${words} `))?.[1] ?? null;
+
+/** True for a line that is no product, by its nameKey. */
+export const isGenericKey = (key) => generic.has(key);
 /** True for a line that is no product. */
-export const isGeneric = (name) => GENERIC.has(nameKey(name));
+export const isGeneric = (name) => isGenericKey(nameKey(name));
 
 /**
  * { key, name } an item is counted and shown under: the canonical product for
@@ -69,8 +94,8 @@ export const isGeneric = (name) => GENERIC.has(nameKey(name));
  */
 export function canonicalName(name) {
   const key = nameKey(name);
-  const same = SAME[key];
-  if (same) return { key: nameKey(same), name: same };
+  const known = same.get(key);
+  if (known) return { key: nameKey(known), name: known };
   return { key, name: String(name ?? "").replace(/[\s?!]+$/, "") || String(name ?? "") };
 }
 

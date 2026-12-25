@@ -3,7 +3,7 @@
 // Uses the made-up list of tests/never-suggest.mjs, so it runs in the public
 // copy too; that the real words are nowhere in public/ is checked by the
 // private tests/excluded-words.test.mjs.
-import { TEST_EXCLUDED } from "./never-suggest.mjs";
+import { TEST_EXCLUDED, TEST_NAMES } from "./never-suggest.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
@@ -16,6 +16,8 @@ import { bootstrapSql } from "../tools/admin.mjs";
 import {
   excludedCategoryKind, excludedWordsJson, isExcluded, isExcludedLookalike, isExcludedVagueName, setExcludedWords,
 } from "../public/shared/excluded.js";
+import { canonicalName, householdNamesJson, isGeneric, setHouseholdNames } from "../public/shared/item-names.js";
+import { kindFromName } from "../public/shared/product-kinds.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HOST = "recipes.localhost:8787";
@@ -65,7 +67,8 @@ test("GET /api/me: 401 unpaired, the list for a member on both apps, nothing for
   for (const host of [HOST, GROCERIES]) {
     const res = await call(env, "GET", "/api/me", { cookie: thomas, host });
     assert.equal(res.headers.get("Cache-Control"), "no-store");
-    const { excluded_words: list } = await res.json();
+    const { excluded_words: list, household_names: names } = await res.json();
+    assert.deepEqual(names, TEST_NAMES);
     assert.deepEqual(list.WORDS, TEST_EXCLUDED.WORDS);
     assert.deepEqual(list.PHRASES, TEST_EXCLUDED.PHRASES);
     assert.deepEqual(list.ENDINGS, TEST_EXCLUDED.ENDINGS);
@@ -78,6 +81,8 @@ test("GET /api/me: 401 unpaired, the list for a member on both apps, nothing for
   assert.equal(guest.status, 200);
   const text = await guest.text();
   assert.ok(!("excluded_words" in JSON.parse(text)));
+  assert.ok(!("household_names" in JSON.parse(text)));
+  assert.ok(!text.includes("Minoes"));
   assert.ok(!text.includes(TEST_EXCLUDED.WORDS[0]));
 });
 
@@ -95,6 +100,30 @@ test("the list filters the same after its trip as JSON to the phone", () => {
     assert.equal(excludedCategoryKind("constructor"), undefined);
   } finally {
     setExcludedWords(TEST_EXCLUDED);
+  }
+});
+
+test("the household's names work the same after their trip as JSON, and without them the generic ones still do", () => {
+  const check = () => {
+    assert.equal(canonicalName("Tonijn").name, "Minoestuna");
+    assert.equal(canonicalName("BROKKEN!").name, "Minoes brokken");
+    assert.equal(canonicalName("ei").name, "Eieren");
+    assert.equal(isGeneric("Tot straks"), true);
+    assert.equal(kindFromName("Lekker minoes eten"), "pet");
+  };
+  try {
+    check();
+    setHouseholdNames(JSON.parse(JSON.stringify(householdNamesJson())));
+    check();
+    setHouseholdNames({ SAME: {} });
+    assert.equal(canonicalName("Tonijn").name, "Tonijn");
+    assert.equal(canonicalName("ei").name, "Eieren");
+    assert.equal(canonicalName("constructor").name, "constructor");
+    assert.equal(isGeneric("Tot straks"), false);
+    assert.equal(isGeneric("Boodschappen"), true);
+    assert.throws(() => setHouseholdNames({}), /SAME is missing/);
+  } finally {
+    setHouseholdNames(TEST_NAMES);
   }
 });
 
@@ -130,8 +159,8 @@ test("fail closed: the worker and the MCP server do not start without the list",
   }
 });
 
-test("fail closed: every program that uses the filter registers the list, before anything else", () => {
-  const filter = path.join(ROOT, "public", "shared", "excluded.js");
+test("fail closed: every program that uses the filter or the names registers them, before anything else", () => {
+  const data = ["excluded.js", "item-names.js"].map((f) => path.join(ROOT, "public", "shared", f));
   const register = path.join(ROOT, "private", "register.js");
   const programs = ["worker/index.js", "mcp/server.mjs"];
   for (const dir of ["fetcher", "tools"]) {
@@ -141,7 +170,8 @@ test("fail closed: every program that uses the filter registers the list, before
   }
   let checked = 0;
   for (const p of programs) {
-    if (!reach(path.join(ROOT, p)).has(filter)) continue;
+    const files = reach(path.join(ROOT, p));
+    if (!data.some((f) => files.has(f))) continue;
     checked++;
     const firstImport = fs.readFileSync(path.join(ROOT, p), "utf8").match(/^import .*$/m)[0];
     assert.equal(firstImport, 'import "../private/register.js";', p);
@@ -174,24 +204,32 @@ test("the phone: the list comes with me, works offline from its own copy, and go
     const me = { member: { id: "m1", recipes_only: false } };
     await store.setMe(me);
     assert.equal(store.hasFilter(), false, "signed in without the list: no screen yet (boot.js waits)");
+    setHouseholdNames({ SAME: {} });
     await store.setMe({ ...me, excluded_words: { WORDS: ["spruitjes"] } });
+    assert.equal(store.hasFilter(), false, "the list without the names: a copy from the version before");
+    await store.setMe({ ...me, excluded_words: { WORDS: ["spruitjes"] }, household_names: TEST_NAMES });
     assert.equal(store.hasFilter(), true);
+    assert.equal(canonicalName("Tonijn").name, "Minoestuna");
     assert.equal(isExcluded("Spruitjes"), true);
 
     // The next start, without signal: init alone brings the list back.
     setExcludedWords({ WORDS: [] });
+    setHouseholdNames({ SAME: {} });
     await store.init();
+    assert.equal(canonicalName("Tonijn").name, "Minoestuna");
     assert.equal(isExcluded("Spruitjes"), true);
 
     await store.forget();
     assert.equal(kv.size, 0, "nothing of the list stays on the phone");
     assert.equal(store.hasFilter(), false);
     assert.equal(isExcluded("Spruitjes"), false);
+    assert.equal(canonicalName("Tonijn").name, "Tonijn");
 
     await store.setMe({ member: { id: "m2", recipes_only: true } });
     assert.equal(store.hasFilter(), true, "a guest gets no list and needs none");
   } finally {
     for (const [k, d] of saved) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
     setExcludedWords(TEST_EXCLUDED);
+    setHouseholdNames(TEST_NAMES);
   }
 });

@@ -6,9 +6,11 @@ import { handleApi, json, otherAppOrigin } from "./api.js";
 import { authenticate } from "./auth.js";
 import { servePhoto } from "./photos.js";
 import { requireExcludedWords } from "../public/shared/excluded.js";
+import { householdNamesJson } from "../public/shared/item-names.js";
 
-// No never-suggest list, no worker: better down than unfiltered.
+// No never-suggest list or household names, no worker: better down than unfiltered.
 requireExcludedWords();
+householdNamesJson();
 
 export function appFor(url) {
   return new URL(url).hostname.startsWith("groceries.") ? "groceries" : "recipes";
