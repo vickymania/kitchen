@@ -99,11 +99,22 @@ function toValue(kind, field, value) {
   return value === undefined ? null : value;
 }
 
+/** D1 did not answer a read: no fault of the op, so the request fails and the client retries. */
+class ReadError extends Error {}
+// Read errors that the op's own values cause: they would come back on every retry.
+const BAD_QUERY = /D1_TYPE_ERROR|too many SQL variables|pattern too complex|string or blob too big|SQLITE_TOOBIG/i;
+
 async function loadInto(db, hh, state, kind, where, ...binds) {
-  const { results } = await db
-    .prepare(`SELECT * FROM ${TABLE[kind]} WHERE household_id = ? AND ${where}`)
-    .bind(hh, ...binds)
-    .all();
+  let results;
+  try {
+    ({ results } = await db
+      .prepare(`SELECT * FROM ${TABLE[kind]} WHERE household_id = ? AND ${where}`)
+      .bind(hh, ...binds)
+      .all());
+  } catch (e) {
+    if (BAD_QUERY.test(String(e?.message))) throw e;
+    throw new ReadError(String(e?.message), { cause: e });
+  }
   for (const row of results) state[kind][row.id] = fromRow(kind, row);
 }
 
@@ -145,7 +156,7 @@ async function loadByName(db, hh, s, title) {
 /** The items the loaded alias rows point at (and where those went). */
 async function loadAliasItems(db, hh, s) {
   const ids = Object.values(s.aliases).map((a) => a.item_id).filter((x) => !s.items[x]);
-  if (ids.length) await loadItems(db, hh, s, `id IN (${ids.slice(0, 90).map(() => "?").join(",")})`, ...ids.slice(0, 90));
+  if (ids.length) await loadItems(db, hh, s, "id IN (SELECT value FROM json_each(?))", JSON.stringify(ids));
 }
 
 /** A product by id, plus whichever product already has the key it would get. */
@@ -163,13 +174,12 @@ async function loadPreferences(db, hh, s, ...extra) {
   for (const itemId of ids) await loadInto(db, hh, s, "preferences", "item_id = ?", itemId);
 }
 
-/** Rows of `kind` by a list of ids (at most a few dozen), in chunks SQLite takes. */
+/**
+ * Rows of `kind` by id, all of them however many there are (a cut list would
+ * run the op on part of its rows).
+ */
 async function loadIds(db, hh, s, kind, ids) {
-  const list = [...new Set(ids.filter((x) => typeof x === "string"))].slice(0, 100);
-  for (let i = 0; i < list.length; i += 90) {
-    const chunk = list.slice(i, i + 90);
-    await loadInto(db, hh, s, kind, `id IN (${chunk.map(() => "?").join(",")})`, ...chunk);
-  }
+  await loadJsonIds(db, hh, s, kind, [...new Set((ids ?? []).filter((x) => typeof x === "string"))]);
 }
 
 /** Rows by id in one query, however many ids (json_each of one bound JSON array). */
@@ -268,15 +278,6 @@ async function loadCountedDown(db, hh, s) {
   for (const itemId of itemIds) await loadInto(db, hh, s, "pantry", "item_id = ? AND deleted_at IS NULL", itemId);
 }
 
-/** Rows of `kind` by a list of ids of any length (a merge's record), in chunks SQLite takes. */
-async function loadAllIds(db, hh, s, kind, ids) {
-  const list = [...new Set((ids ?? []).filter((x) => typeof x === "string"))];
-  for (let i = 0; i < list.length; i += 90) {
-    const chunk = list.slice(i, i + 90);
-    await loadInto(db, hh, s, kind, `id IN (${chunk.map(() => "?").join(",")})`, ...chunk);
-  }
-}
-
 /** The decision rows an op may write (public/shared/ops.js putDecision): by their deterministic ids. */
 async function loadDecisions(db, hh, s, pairs) {
   await loadIds(db, hh, s, "decisions", pairs.map(([kind, a, b]) => {
@@ -298,13 +299,13 @@ async function loadUnmerge(db, hh, s, fromId) {
   const rec = from.undo_rows?.kind === "merge" ? from.undo_rows : null;
   await loadItems(db, hh, s, "id = ?", rec?.into ?? from.merged_into);
   const holder = aliasTarget(s.items, s.items[rec?.into ?? from.merged_into]);
-  for (const [kind, ids] of Object.entries(rec?.rows ?? {})) if (TABLE[kind]) await loadAllIds(db, hh, s, kind, ids);
-  await loadAllIds(db, hh, s, "entries", (rec?.folded ?? []).flatMap((f) => [f.id, f.into_id]));
+  for (const [kind, ids] of Object.entries(rec?.rows ?? {})) if (TABLE[kind]) await loadIds(db, hh, s, kind, ids);
+  await loadIds(db, hh, s, "entries", (rec?.folded ?? []).flatMap((f) => [f.id, f.into_id]));
   for (const kind of ["preferences", "deal_rules"]) {
     const sc = (rec?.scoped ?? []).filter((x) => x.kind === kind);
-    await loadAllIds(db, hh, s, kind, sc.flatMap((x) => [x.id, x.into_id]));
+    await loadIds(db, hh, s, kind, sc.flatMap((x) => [x.id, x.into_id]));
   }
-  await loadAllIds(db, hh, s, "aliases", [...(rec?.aliases ?? []), rec?.alias?.id, `ma-${fromId}`]);
+  await loadIds(db, hh, s, "aliases", [...(rec?.aliases ?? []), rec?.alias?.id, `ma-${fromId}`]);
   await loadInto(db, hh, s, "aliases", "name_key = ?", from.name_key);
   if (holder) {
     await loadInto(db, hh, s, "pantry", "item_id = ? AND deleted_at IS NULL", holder.id);
@@ -318,7 +319,7 @@ async function loadUnremove(db, hh, s, itemId) {
   const item = s.items[itemId];
   if (!item) return;
   for (const [kind, ids] of Object.entries(item.undo_rows?.kind === "remove" ? item.undo_rows.rows ?? {} : {})) {
-    if (TABLE[kind]) await loadAllIds(db, hh, s, kind, ids);
+    if (TABLE[kind]) await loadIds(db, hh, s, kind, ids);
   }
   await loadInto(db, hh, s, "entries", "item_id = ? AND checked_at IS NULL AND deleted_at IS NULL", itemId);
   await loadDecisions(db, hh, s, [["keep", itemId, ""]]);
@@ -833,8 +834,32 @@ function newItemsWithoutEnglish(state, changed, now) {
 }
 
 /**
+ * One op up to its write: load, guard, the engine, and the statements to run.
+ * Writes nothing. Throws OpError when the op is refused.
+ */
+async function prepareOp(db, ctx, op, hidden) {
+  const hh = ctx.householdId;
+  const state = await load(db, hh, op, ctx.memberId);
+  // Another member's private item does not exist for this op: naming it
+  // is not_found, and its rows are out of the state the engine sees.
+  const dropped = guardOp(state, op, hidden, findItem);
+  if (dropped === "not_found") throw new OpError("not_found");
+  const now = new Date().toISOString();
+  // The text a translation is made of, before this op (an edit that changes it makes it stale).
+  const printBefore = op.type === "recipe.put" && state.recipes[op.id] && !state.recipes[op.id].deleted_at ? recipeFingerprint(state.recipes[op.id]) : null;
+  // The reviewer device's (the nightly check's) changes go into its changelog (auto_changes).
+  const outcome = applyOp(state, op, { memberId: ctx.memberId, isAdmin: ctx.isAdmin, now, autoLog: ctx.role === "reviewer" });
+  if (touchesHidden(state, outcome.changed, dropped, hidden)) throw new OpError("not_found");
+  const stmts = outcome.changed.length ? writeStatements(db, hh, state, outcome.changed) : [];
+  stmts.push(db.prepare("INSERT INTO applied_ops (op_id, household_id, result, applied_at) VALUES (?, ?, ?, ?)")
+    .bind(op.op_id, hh, JSON.stringify(outcome.result ?? {}), new Date().toISOString()));
+  return { state, outcome, stmts, now, printBefore };
+}
+
+/**
  * Apply a phone's ops in order. Each op is atomic on its own; one bad op does
- * not stop the ones after it.
+ * not stop the ones after it: refused (its code) or broken ("internal"). Only
+ * D1 failing to read or write fails the request, for the client to retry.
  * ctx: { householdId, memberId, isAdmin, role }
  * hooks.unknownShelf: a Set that gets the ids of items bought or put in the
  * pantry without a shelf life (worker/shelf.js); hooks.unknownShelfProducts
@@ -865,33 +890,18 @@ export async function applyOps(db, ctx, ops, hooks = {}) {
       continue;
     }
     for (let attempt = 0; ; attempt++) {
-      const state = await load(db, hh, op, ctx.memberId);
-      // Another member's private item does not exist for this op: naming it
-      // is not_found, and its rows are out of the state the engine sees.
-      const dropped = guardOp(state, op, hidden, findItem);
-      if (dropped === "not_found") {
-        results.push({ op_id: opId, ok: false, error: "not_found" });
-        break;
-      }
-      const now = new Date().toISOString();
-      // The text a translation is made of, before this op (an edit that changes it makes it stale).
-      const printBefore = op.type === "recipe.put" && state.recipes[op.id] && !state.recipes[op.id].deleted_at ? recipeFingerprint(state.recipes[op.id]) : null;
-      let outcome;
+      let prepared;
       try {
-        // The reviewer device's (the nightly check's) changes go into its changelog (auto_changes).
-        outcome = applyOp(state, op, { memberId: ctx.memberId, isAdmin: ctx.isAdmin, now, autoLog: ctx.role === "reviewer" });
+        prepared = await prepareOp(db, ctx, op, hidden);
       } catch (e) {
-        if (!(e instanceof OpError)) throw e;
-        results.push({ op_id: opId, ok: false, error: e.code });
+        if (e instanceof ReadError) throw e;
+        // Anything else is this op's own: it fails alone, nothing of it written,
+        // or every retry of the batch would stop at it again. No payload in the log.
+        if (!(e instanceof OpError)) console.error(`op ${String(op.type).slice(0, 40)} failed: ${e?.message}`);
+        results.push({ op_id: opId, ok: false, error: e instanceof OpError ? e.code : "internal" });
         break;
       }
-      if (touchesHidden(state, outcome.changed, dropped, hidden)) {
-        results.push({ op_id: opId, ok: false, error: "not_found" });
-        break;
-      }
-      const stmts = outcome.changed.length ? writeStatements(db, hh, state, outcome.changed) : [];
-      stmts.push(db.prepare("INSERT INTO applied_ops (op_id, household_id, result, applied_at) VALUES (?, ?, ?, ?)")
-        .bind(opId, hh, JSON.stringify(outcome.result ?? {}), new Date().toISOString()));
+      const { state, outcome, stmts, now, printBefore } = prepared;
       try {
         await db.batch(stmts);
         results.push({ op_id: opId, ok: true, result: outcome.result ?? {} });

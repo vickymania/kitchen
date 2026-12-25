@@ -202,6 +202,20 @@ test("offers sync: many changes land in chunks, each with its own rev, and every
   assert.equal(delta.body.offers.length, 120);
 });
 
+test("offers sync: a store in `keep` keeps its rows until their last day; another store's gone offer is removed", async () => {
+  const { env, server, thomas } = await setup();
+  await call(env, "POST", "/api/offers/sync", { bearer: server, body: { offers: SET } });
+  const kept = await json(await call(env, "POST", "/api/offers/sync", { bearer: server, body: { offers: [], keep: ["dirk", "lidl"] } }));
+  assert.equal(kept.body.removed, 1, "only Albert Heijn's");
+  const all = await json(await call(env, "GET", "/api/sync?since=0", { cookie: thomas }));
+  assert.deepEqual(all.body.offers.filter((o) => !o.deleted_at).map((o) => o.store).sort(), ["Dirk", "Lidl"]);
+  // Past its own last day a kept row goes too.
+  await env.DB.exec(`UPDATE offers SET valid_until = '${day(-1)}' WHERE store = 'Dirk'`);
+  const later = await json(await call(env, "POST", "/api/offers/sync", { bearer: server, body: { offers: [], keep: ["dirk", "lidl"] } }));
+  assert.equal(later.body.removed, 1);
+  assert.equal((await call(env, "POST", "/api/offers/sync", { bearer: server, body: { offers: [], keep: "dirk" } })).status, 400);
+});
+
 // ---------------------------------------------------------------- rights
 
 test("offers sync: only the fetcher device, and the fetcher device only there", async () => {
@@ -299,6 +313,26 @@ test("list: an open line finds its offers by name; outside their days they are n
   assert.deepEqual(names("Melk"), [], "not before or after its days");
   assert.deepEqual(names("fruit"), [], "a generic line is no product");
   assert.deepEqual(names("ei"), ["Scharreleieren"], "ei is eieren");
+});
+
+test("compounds: another product is not on the shorter line, a kind of it is", () => {
+  const is = (line, name, options) => offerMatches(nameKey(line), { name, brand: null }, options);
+  const not = [["Melk", "Kokosmelk 400 ml"], ["Melk", "Chocolademelk 1 l"], ["Melk", "Amandelmelk"], ["Melk", "Havermelk"],
+    ["Melk", "Karnemelk"], ["Melk", "Melkchocolade"], ["Kaas", "Pindakaas"], ["Kaas", "Kruidenroomkaas"], ["Boter", "Pindaboter"],
+    ["Boter", "Kruidenboter"], ["Appel", "Appelsap"], ["Appel", "Appelmoes"], ["Appels", "Aardappels"], ["Tomaten", "Tomatensaus"],
+    ["Kip", "Kippensoep"], ["Uien", "Uienringen"], ["Room", "Roomboter"]];
+  const still = [["Kaas", "Geitenkaas"], ["Kip", "Kipfilet"], ["Melk", "Houdbare volle melk"], ["Melk", "Houdbare halfvolle melk"],
+    ["Melk", "Halfvollemelk"], ["Brood", "Volkorenbrood"], ["Boter", "Roomboter"], ["Appel", "Appels"], ["Tomaten", "Tomatenblokjes"],
+    ["Kokosmelk", "Kokosmelk 400 ml"], ["Pindakaas", "AH Pindakaas"]];
+  for (const [line, name] of not) {
+    assert.equal(is(line, name), false, `${name} not on ${line}`);
+    assert.equal(relevanceTest([line])({ name, brand: null }), false, `relevance: ${name} for ${line}`);
+    assert.equal(is(line, name, { loose: true }), true, `loose (private names): ${name} for ${line}`);
+  }
+  for (const [line, name] of still) {
+    assert.equal(is(line, name), true, `${name} on ${line}`);
+    assert.equal(relevanceTest([line])({ name, brand: null }), true, `relevance: ${name} for ${line}`);
+  }
 });
 
 test("relevance: the worker's fast test agrees with the list's matching", () => {

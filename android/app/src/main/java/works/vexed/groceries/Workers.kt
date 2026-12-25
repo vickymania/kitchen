@@ -6,6 +6,7 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ListenableWorker
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
@@ -20,13 +21,21 @@ import java.util.concurrent.TimeUnit
 private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
 /**
+ * Queued work without a usable token: a sealed token that cannot be opened now
+ * (keystore trouble) keeps the work for later; after an unlink it is dropped.
+ */
+private fun withoutToken(store: TokenStore) =
+    if (store.hasSealedToken()) ListenableWorker.Result.retry() else ListenableWorker.Result.failure()
+
+/**
  * Sends one typed line. Queued, so it waits for a connection; the op_id is
  * chosen once when the line is queued and travels unchanged with every retry,
  * so the server never adds it twice.
  */
 class AddWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val token = TokenStore(applicationContext).load() ?: return Result.failure()
+        val store = TokenStore(applicationContext)
+        val token = store.load() ?: return withoutToken(store)
         val text = inputData.getString(KEY_TEXT) ?: return Result.failure()
         val opId = inputData.getString(KEY_OP_ID) ?: return Result.failure()
         try {
@@ -70,7 +79,8 @@ class AddWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
  */
 class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val token = TokenStore(applicationContext).load() ?: return Result.failure()
+        val store = TokenStore(applicationContext)
+        val token = store.load() ?: return withoutToken(store)
         val entryId = inputData.getString(KEY_ENTRY) ?: return Result.failure()
         val opId = inputData.getString(KEY_OP_ID) ?: return Result.failure()
         try {
@@ -117,7 +127,8 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
  */
 class SoonOpsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val token = TokenStore(applicationContext).load() ?: return Result.failure()
+        val store = TokenStore(applicationContext)
+        val token = store.load() ?: return withoutToken(store)
         val key = inputData.getString(KEY_KEY) ?: return Result.failure()
         val ops = inputData.getString(KEY_OPS)?.let { runCatching { org.json.JSONArray(it) }.getOrNull() } ?: return Result.failure()
         try {

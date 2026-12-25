@@ -429,7 +429,8 @@ async function quickAdd({ env, who, body }) {
     type: "entry.add", op_id: opId, id: opId, item_id: `i${opId}`.slice(0, 64), ...parsed,
     ...(linked ? { item_id: body.item_id, title: body.title.slice(0, 120) } : {}),
   }]);
-  if (!result.ok) return json({ error: result.error }, 400);
+  // "internal" is the server's fault: a 5xx, so the widget keeps the line and tries again.
+  if (!result.ok) return json({ error: result.error }, result.error === "internal" ? 500 : 400);
   const head = await env.DB.prepare("SELECT rev FROM households WHERE id = ?").bind(who.householdId).first();
   return json({ ok: true, title: parsed.title, result: result.result, rev: head?.rev ?? 0 });
 }

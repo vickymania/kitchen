@@ -13,7 +13,7 @@
 //   - amounts are packs or pieces, with a fraction when needed: cooking 200 g
 //     from a 400 g cheese leaves half a cheese. No gram precision.
 import { parseIngredient, nameKey } from "./ingredients.js";
-import { canonicalName } from "./item-names.js";
+import { canonicalName, sameCompound } from "./item-names.js";
 import { isExcluded } from "./excluded.js";
 import { daysBetween } from "./intervals.js";
 import { ruleRate } from "./usage-rates.js";
@@ -92,7 +92,8 @@ const words = (key) => key.split(" ").filter(Boolean);
 
 /**
  * Does the ingredient (key) mean the thing bought (key)? "rode ui" was bought
- * as "ui"; "kipfilet" as "kip". Used by the wizard ("in the house") too.
+ * as "ui"; "kipfilet" as "kip", but "appelsap" not as "appel" (sameCompound).
+ * Used by the wizard ("in the house") too.
  */
 export function sameThing(ingredientKey, boughtKey) {
   if (!ingredientKey || !boughtKey) return false;
@@ -100,7 +101,7 @@ export function sameThing(ingredientKey, boughtKey) {
   const iw = words(ingredientKey);
   const bw = words(boughtKey);
   if (bw.every((w) => iw.includes(w))) return true;
-  return bw.length === 1 && bw[0].length >= 3 && iw.some((w) => w.startsWith(bw[0]));
+  return bw.length === 1 && bw[0].length >= 3 && iw.some((w) => w.startsWith(bw[0]) && sameCompound(bw[0], w));
 }
 
 /** The key a pantry row is matched under: its item's, else its own title's. */

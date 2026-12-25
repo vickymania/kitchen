@@ -9,7 +9,7 @@
 // is the last day it holds. Never an excluded thing (public/shared/excluded.js).
 import { nameKey } from "./ingredients.js";
 import { isExcluded } from "./excluded.js";
-import { canonicalName, isGeneric } from "./item-names.js";
+import { canonicalName, isGeneric, sameCompound } from "./item-names.js";
 import { canonicalStore, isStoreName, sameStore } from "./stores.js";
 
 export const OFFER_FIELDS = ["store", "name", "brand", "size", "deal", "price_cents", "valid_from", "valid_until", "category", "source"];
@@ -87,15 +87,25 @@ function wordsOf(offer) {
  * Does the offer name this list line (a nameKey)? Each word of the line of
  * three letters or more must be a word of the offer, or the start of one
  * ("kip" → "kipfilet"), or for four letters or more its end ("kaas" →
- * "geitenkaas"). A one-word line shorter than that must be a whole word.
+ * "geitenkaas"). A compound that is another product ("pindakaas" for "kaas",
+ * sameCompound) does not count, unless `loose`: hiding private names
+ * (worker/privacy.js) must rather hide too much. A one-word line shorter than
+ * that must be a whole word.
  */
-export function offerMatches(lineKey, offer) {
+export function offerMatches(lineKey, offer, { loose = false } = {}) {
   const lw = words(lineKey ?? "");
   const ow = wordsOf(offer);
   if (lw.length === 1 && lw[0].length < 3) return ow.includes(lw[0]);
   const long = lw.filter((w) => w.length >= 3);
   if (!long.length) return false;
-  return long.every((w) => ow.some((o) => o === w || o.startsWith(w) || (w.length >= 4 && o.endsWith(w))));
+  return long.every((w) => ow.some((o) => wordNames(w, o, loose)));
+}
+
+/** Does the offer's word `o` name the line's word `w` (three letters or more)? */
+function wordNames(w, o, loose = false) {
+  if (o === w) return true;
+  if (!o.startsWith(w) && !(w.length >= 4 && o.endsWith(w))) return false;
+  return loose || sameCompound(w, o);
 }
 
 /**
@@ -128,8 +138,8 @@ export function relevanceTest(names) {
     // Every piece a line word may be: the word, its starts (3+), its ends (4+).
     const parts = new Set();
     for (const o of ow) {
-      for (let i = 3; i <= o.length; i++) parts.add(o.slice(0, i));
-      for (let i = 0; i <= o.length - 4; i++) parts.add(o.slice(i));
+      for (let i = 3; i <= o.length; i++) if (wordNames(o.slice(0, i), o)) parts.add(o.slice(0, i));
+      for (let i = 0; i <= o.length - 4; i++) if (wordNames(o.slice(i), o)) parts.add(o.slice(i));
       parts.add(o);
     }
     for (const p of parts) {
@@ -173,7 +183,7 @@ export const productOfferName = (p) => [p?.brand, p?.name].filter(Boolean).join(
  * brand like "AH" or "Dirk", or one without a brand bought there) only counts
  * in that store's folder. Doritos last bought at Dirk is still Doritos at AH.
  */
-export function productOfferMatches(product, offer) {
+export function productOfferMatches(product, offer, options) {
   if (!product?.name || !offer) return false;
   // A real brand is sold everywhere: its `store` is only where it was last
   // bought. A store brand, or a product without a brand, is that store's own.
@@ -184,7 +194,7 @@ export function productOfferMatches(product, offer) {
   if (shop && !sameStore(shop, offer.store)) return false;
   // Dirk's folder calls its own chips "Tortilla chips": the store check above
   // stands in for a store brand's name.
-  return offerMatches(nameKey(storeBrand ? product.name : productOfferName(product)), offer);
+  return offerMatches(nameKey(storeBrand ? product.name : productOfferName(product)), offer, options);
 }
 
 /**

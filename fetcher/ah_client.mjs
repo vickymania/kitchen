@@ -66,6 +66,7 @@ export function createAhClient({ tokenFile, fetch = globalThis.fetch, now = Date
       try {
         const res = await fetch(`${API_BASE}/mobile-auth/v1/auth/token/refresh`, {
           method: "POST",
+          signal: AbortSignal.timeout(30_000),
           headers: { ...HEADERS, "Content-Type": "application/json" },
           body: JSON.stringify({ clientId: CLIENT_ID, refreshToken: current.refreshToken }),
         });
@@ -100,6 +101,7 @@ export function createAhClient({ tokenFile, fetch = globalThis.fetch, now = Date
       const token = await userToken(false);
       const res = await fetch(`${API_BASE}${route}`, {
         method,
+        signal: AbortSignal.timeout(30_000),
         headers: { ...HEADERS, Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
         body: body === undefined ? undefined : JSON.stringify(body),
       });

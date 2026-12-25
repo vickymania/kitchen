@@ -24,6 +24,8 @@ const SITE = "https://www.kruidvat.nl";
 export const LOGIN_HOW = "node fetcher/kruidvat-login.mjs";
 const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 const MAX_RETRIES = 3;
+/** No request may hold the night run. */
+const TIMEOUT_MS = 30_000;
 const FALLBACK_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0";
 
 export class KruidvatAuthError extends Error {}
@@ -78,6 +80,7 @@ export function createKruidvatClient({ sessionFile, fetch = globalThis.fetch, no
   async function send(url, init = {}, s = session()) {
     const res = await fetch(url, {
       ...init,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: {
         "User-Agent": s.userAgent || FALLBACK_UA,
         "Accept-Language": "nl-NL,nl;q=0.9",

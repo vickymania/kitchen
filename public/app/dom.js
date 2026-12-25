@@ -70,6 +70,31 @@ export function toast(message, { action = null, href = null, onAction = null, er
 }
 
 /**
+ * A form's submit handler that runs once at a time: a second tap while run()
+ * is still going does nothing, and the submit button is off meanwhile. It comes
+ * back afterwards, unless run() answered true (done, the screen is left).
+ */
+export function oneSubmit(run) {
+  let busy = false;
+  return async (ev) => {
+    ev.preventDefault();
+    if (busy) return;
+    busy = true;
+    const button = ev.currentTarget?.querySelector('[type="submit"]');
+    if (button) button.disabled = true;
+    let done = false;
+    try {
+      done = (await run()) === true;
+    } finally {
+      if (!done) {
+        busy = false;
+        if (button) button.disabled = false;
+      }
+    }
+  };
+}
+
+/**
  * A bottom sheet (a modal <dialog>). build(close) returns the content.
  * Resolves with whatever close() was given when it shuts.
  */

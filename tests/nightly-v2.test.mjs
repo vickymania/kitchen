@@ -357,6 +357,7 @@ test("carry-over: what the capped tool showed tonight is checked, the rest waits
   assert.deepEqual([env.KITCHEN_CHECKED_FILE, env.KITCHEN_SHOWN_FILE], [path.join(dir, CHECKED_FILE), path.join(dir, SHOWN_FILE)]);
   // save() checks tonight's shown purchases off and never puts a cap note in the report.
   fs.writeFileSync(path.join(dir, SHOWN_FILE), JSON.stringify(["pur-d"]));
+  fs.writeFileSync(path.join(dir, "claude.json"), JSON.stringify({ is_error: false, result: '{"fixed":[],"decide":[]}' }));
   const posted = [];
   await save({ exitCode: 0, home: dir, stateDir: dir, today: DAY, token: "t".repeat(24), say: () => {},
     post: async (_url, init) => { posted.push(JSON.parse(init.body)); return new Response(JSON.stringify({ results: [{ ok: true }] }), { status: 200 }); } });

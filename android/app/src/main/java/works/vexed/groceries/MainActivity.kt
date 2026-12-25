@@ -84,6 +84,9 @@ class MainActivity : Activity() {
             } catch (e: Api.HttpError) {
                 error.text = getString(if (e.status == 429) R.string.pair_too_many else R.string.pair_wrong_code)
                 error.visibility = View.VISIBLE
+            } catch (e: Api.NotOurAnswer) {
+                error.text = getString(R.string.pair_no_answer)
+                error.visibility = View.VISIBLE
             } catch (e: IOException) {
                 error.text = getString(R.string.pair_offline)
                 error.visibility = View.VISIBLE

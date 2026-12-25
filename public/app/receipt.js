@@ -5,7 +5,7 @@
 //
 // Excluded lines (public/shared/excluded.js) never reach this screen: the worker counts them and leaves
 // their names out.
-import { h, title, toast, newId, fill, sheet } from "./dom.js";
+import { h, title, toast, newId, fill, sheet, oneSubmit } from "./dom.js";
 import { t } from "./i18n.js";
 import { api, isOffline } from "./api.js";
 import { nameKey } from "../shared/ingredients.js";
@@ -232,14 +232,19 @@ export function mountReceipt(root) {
     location.hash = "#/";
   };
 
-  const save = async (ev) => {
-    ev.preventDefault();
+  const save = oneSubmit(async () => {
     draft.store = store_.value.trim();
     draft.bought_on = date.value || localToday();
     const view = store.getView();
-    const receiptId = newId();
     const products = draft.lines.filter((l) => l.kind === "product" && l.name.trim() && l.item.trim()
       && !isExcluded(l.item) && !isExcluded(l.name) && !isExcluded(`${l.brand} ${l.name}`));
+    // Ids are made once and kept with the draft: saving it again after a save
+    // that stopped half-way books nothing twice (receipt.save and purchase.add
+    // skip an id they already have).
+    draft.receipt_id ??= newId();
+    for (const l of products) l.ids ??= { purchase: newId(), item: newId(), product: newId() };
+    persist();
+    const receiptId = draft.receipt_id;
     try {
       await store.dispatch({
         type: "receipt.save", id: receiptId, store: draft.store, bought_on: draft.bought_on,
@@ -253,10 +258,10 @@ export function mountReceipt(root) {
         const recipeOnly = keep ? onlyFor.get(l.key) ?? null : null;
         if (entry) checked++;
         await store.dispatch({
-          type: "purchase.add", id: newId(), source: "receipt", receipt_id: receiptId,
-          title: l.item, item_id: newId(), bought_on: draft.bought_on, store: draft.store,
+          type: "purchase.add", id: l.ids.purchase, source: "receipt", receipt_id: receiptId,
+          title: l.item, item_id: l.ids.item, bought_on: draft.bought_on, store: draft.store,
           qty: l.qty, price_cents: l.price_cents,
-          product: { id: known?.id ?? newId(), name: l.name, brand: l.brand, size: l.size },
+          product: { id: known?.id ?? l.ids.product, name: l.name, brand: l.brand, size: l.size },
           ...(entry ? { entry_id: entry.id } : {}),
           // A receipt read today is what is in the house now (phase 4).
           pantry: true,
@@ -273,10 +278,11 @@ export function mountReceipt(root) {
       saveDraft(null);
       toast(t("receipt.saved", { n: products.length, checked }));
       location.hash = "#/";
+      return true;
     } catch (err) {
       toast(err instanceof OpError ? t(`errors.${err.code}`) : t("errors.refused"), { error: true });
     }
-  };
+  });
 
   root.append(
     h("section", { class: "hero wrap" }, eyebrow, title(t("receipt.title"))),

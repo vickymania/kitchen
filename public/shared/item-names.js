@@ -82,3 +82,51 @@ export function canonicalName(name) {
  * change one, change both.
  */
 export const compactKey = (name) => nameKey(name).replace(/ /g, "");
+
+// Dutch compounds that are another product than the word inside them, for the
+// loose word matching of offers (offers.js) and the pantry (pantry.js):
+// "geitenkaas" is kaas, "pindakaas" is not; "kipfilet" is kip, "kippensoep" is not.
+
+// word -> what comes before it in a compound that is another product
+// ("kokos" + "melk"). A longer front counts too ("kruidenroom" ends in "room").
+const OTHER_BEFORE = {
+  melk: ["kokos", "chocolade", "choco", "amandel", "haver", "soja", "rijst", "cashew", "hazelnoot", "noten", "erwten", "spelt",
+    "vanille", "aardbeien", "aardbei", "bananen", "banaan", "koffie", "condens", "karne", "katten"],
+  kaas: ["pinda", "room", "lever", "vlees"],
+  boter: ["pinda", "noten", "amandel", "cashew", "cacao", "kruiden", "knoflook", "speculoos"],
+  appel: ["aard", "sinaas", "granaat", "dennen"],
+  appels: ["aard", "sinaas", "granaat", "dennen"],
+  water: ["kokos", "bleek", "mond"],
+};
+
+// What comes after any word in a compound that is made from it, not it:
+// "appelsap", "tomatensaus", "kippensoep" (with the linking "pen", "en", "n", "s").
+const OTHER_AFTER = /^(?:pen|en|n|s)?(?:sap|sapje|sappen|moes|stroop|taart|taartje|saus|sausje|soep|bouillon\w*|chips|puree|koek|koekje|koekjes|koeken|wafel|wafels|ijs|azijn|drank|drink|flap|flappen)$/;
+
+// The same, for one word only: "roomkaas" is not room, "boterham" is not boter.
+const OTHER_AFTER_WORD = {
+  melk: /^(?:chocolade|brood|broodje|broodjes)/,
+  boter: /^(?:ham|bonen)/,
+  room: /^(?:boter|kaas)/,
+  peper: /^(?:noot|noten|munt)/,
+  sla: /^(?:groom|olie)/,
+  water: /^meloen/,
+  uien: /^ringen$/,
+};
+
+/**
+ * Is `other`, a longer word that starts or ends with `word`, still that thing?
+ * Both are words of a nameKey. A compound not listed here counts.
+ */
+export function sameCompound(word, other) {
+  if (other === word) return true;
+  if (other.startsWith(word)) {
+    const after = other.slice(word.length);
+    if (!OTHER_AFTER.test(after) && !OTHER_AFTER_WORD[word]?.test(after)) return true;
+  }
+  if (word.length >= 4 && other.endsWith(word)) {
+    const before = other.slice(0, -word.length);
+    if (!OTHER_BEFORE[word]?.some((b) => before.endsWith(b))) return true;
+  }
+  return false;
+}

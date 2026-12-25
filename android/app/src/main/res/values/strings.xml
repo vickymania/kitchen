@@ -62,6 +62,7 @@
     <string name="pair_wrong_code">That code is wrong or has expired.</string>
     <string name="pair_too_many">Too many wrong codes today. Try again tomorrow.</string>
     <string name="pair_offline">No connection. Try again when there is one.</string>
+    <string name="pair_no_answer">No connection. Check the Wi-Fi and try again.</string>
 
     <string name="paired_title">Linked</string>
     <string name="paired_as">%1$s · %2$s</string>

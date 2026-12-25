@@ -97,12 +97,12 @@ export function lastRunLog(text, today, opts = {}) {
   return logTail(all.slice(start).join("\n"), opts);
 }
 
-/** The run's own errors, read from the log tail by rule (the fallback when Claude gives no report). */
+/** The run's own errors, read from today's run log by rule: never from Claude's answer. */
 export function logErrors(tail) {
   return String(tail).split("\n")
-    .filter((l) => /\bFAILED\b|\bexit [1-9]\d*\b|\brefused\b/.test(l))
+    .filter((l) => /\bFAILED\b|\bexit [1-9]\d*\b|\brefused\b|\bsuspicious, kept\b/.test(l))
     .map((l) => l.replace(/^\S+\s+/, "").slice(0, 200))
-    .slice(-5);
+    .slice(-REVIEW_MAX_LINES);
 }
 
 /** The new purchases of today's AH, Lidl, Action and Kruidvat runs, each only when written in the last FRESH_HOURS. */
@@ -379,7 +379,6 @@ function jsonIn(text) {
 }
 
 const clip = (v) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, REVIEW_LINE_MAX);
-const list = (v) => (Array.isArray(v) ? v.map(clip).filter(Boolean).slice(0, REVIEW_MAX_LINES) : []);
 const ID = /^[A-Za-z0-9_-]{8,64}$/;
 
 /**
@@ -441,7 +440,8 @@ export function failureLines(kind, { code = 0, ssh = SSH } = {}) {
  * is_error, subtype, num_turns, total_cost_usd), or a report that says what
  * went wrong with the check itself. `exitCode` 124 is the timeout, 127 no
  * claude; `stderr` is claude's own error output (a lost login shows there or
- * in `result`).
+ * in `result`). `tail` is today's run log: the report's run errors come from
+ * it alone, whether Claude answered or not.
  */
 export function readReport(raw, { exitCode = 0, tail = "", stderr = "", ssh = SSH } = {}) {
   let out = null;
@@ -456,13 +456,15 @@ export function readReport(raw, { exitCode = 0, tail = "", stderr = "", ssh = SS
     subtype: out?.subtype ?? null,
   };
   const answer = out && !out.is_error ? jsonIn(out.result) : null;
+  const errors = logErrors(tail);
   if (answer && typeof answer === "object" && !Array.isArray(answer)) {
     const fixed = (Array.isArray(answer.fixed) ? answer.fixed : [])
       .map((f) => ({ text: clip(f?.text), undo: clip(f?.undo) })).filter((f) => f.text).slice(0, REVIEW_MAX_LINES);
-    const errors = list(answer.errors);
-    return { ok: true, failure: null, meta, report: { run_ok: answer.run_ok !== false && !errors.length, errors, fixed, decide: decideList(answer.decide) } };
+    // Whether the run failed comes from the log alone; Claude may only word those errors in plain Dutch.
+    const worded = errors.length && Array.isArray(answer.errors) ? answer.errors.map(clip).filter(Boolean).slice(0, REVIEW_MAX_LINES) : [];
+    return { ok: true, failure: null, meta, report: { run_ok: !errors.length, errors: worded.length ? worded : errors, fixed, decide: decideList(answer.decide) } };
   }
-  // No usable answer: why, and the run's own errors by rule.
+  // No usable answer: why.
   const said = `${out?.result ?? ""}\n${stderr ?? ""}`;
   const failure = exitCode === 127 ? "missing"
     : AUTH_FAILED.test(said) ? "auth"
@@ -471,7 +473,6 @@ export function readReport(raw, { exitCode = 0, tail = "", stderr = "", ssh = SS
           : /budget/.test(meta.subtype ?? "") ? "budget"
             : out && !out.is_error && exitCode === 0 ? "unreadable"
               : "crash";
-  const errors = logErrors(tail);
   return { ok: false, failure, meta, report: { run_ok: !errors.length, errors, fixed: [], decide: failureLines(failure, { code: exitCode, ssh }) } };
 }
 
@@ -521,7 +522,8 @@ export async function save({ exitCode = 0, home = HOME, stateDir = STATE_DIR, to
   }
   let tail = "";
   try {
-    tail = logTail(fs.readFileSync(path.join(home, "fetcher.log"), "utf8"));
+    // All of today's run: an early error must not fall off the end of a long log.
+    tail = lastRunLog(fs.readFileSync(path.join(home, "fetcher.log"), "utf8"), today, { lines: Infinity, chars: Infinity });
   } catch {
     // no log
   }
@@ -539,9 +541,15 @@ export async function save({ exitCode = 0, home = HOME, stateDir = STATE_DIR, to
     report.errors = [...(fixes.errors ?? []).map(clip), ...report.errors].filter(Boolean).slice(0, REVIEW_MAX_LINES);
     if (report.errors.length) report.run_ok = false;
   }
-  // What kitchen_recent_purchases showed tonight is checked; the rest comes the next night.
-  const carried = markShownChecked(stateDir);
-  say(`purchases checked: ${carried.added} tonight, ${carried.checked} in all`);
+  // What kitchen_recent_purchases showed tonight is checked, but only by a check
+  // that succeeded; after a failed one those purchases are shown again.
+  if (ok) {
+    const carried = markShownChecked(stateDir);
+    say(`purchases checked: ${carried.added} tonight, ${carried.checked} in all`);
+  } else {
+    fs.rmSync(path.join(stateDir, SHOWN_FILE), { force: true });
+    say("purchases checked: none (the check failed)");
+  }
   fs.writeFileSync(path.join(stateDir, "last.json"), JSON.stringify({ day: today, exit: exitCode, failure, ...meta, ...report }, null, 2));
   fs.writeFileSync(path.join(stateDir, "last.txt"), `${reportText(today, report)}\n`);
   say(`claude exit ${exitCode}, ${ok ? "report" : `no report (${failure})`}; turns ${meta.turns ?? "?"}, cost $${meta.cost_usd?.toFixed(3) ?? "?"}; `

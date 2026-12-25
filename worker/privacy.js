@@ -55,13 +55,13 @@ export async function loadHidden(db, hh, memberId) {
 export function namesHidden(text, hidden) {
   if (hidden.empty || typeof text !== "string" || !text.trim()) return false;
   const probe = { name: text, brand: "" };
-  return hidden.names.some((key) => offerMatches(key, probe));
+  return hidden.names.some((key) => offerMatches(key, probe, { loose: true }));
 }
 
 /** Is this offer about a hidden item: its name, an other name, or one of its products? */
 function offerHidden(offer, hidden) {
   if (namesHidden(`${offer.brand ?? ""} ${offer.name ?? ""}`, hidden)) return true;
-  for (const p of hidden.products.values()) if (productOfferMatches(p, offer)) return true;
+  for (const p of hidden.products.values()) if (productOfferMatches(p, offer, { loose: true })) return true;
   return false;
 }
 

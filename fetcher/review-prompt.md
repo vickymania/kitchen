@@ -5,9 +5,12 @@ Today is {{TODAY}}. You have the kitchen tools only. The data is Dutch.
 
 ## Do this
 
-1. Read the run log and the new purchases at the end. If the log says there
-   was no run today yet, report no run errors from it. Note every error in the
-   run itself: a FAILED line, an exit code that is not 0, "refused".
+1. Read the run log and the new purchases at the end. The app decides from
+   the log itself whether the run failed (a FAILED line, an exit code that is
+   not 0, "refused", "suspicious, kept"). Under "errors", say each of those
+   lines in one plain Dutch sentence for Thomas, e.g. "Lidl: inloggen is
+   verlopen." Add nothing the log does not show; with no such line, leave it
+   empty.
 2. Call kitchen_recent_purchases once with days 2. It shows each purchase not
    checked on an earlier night, with its product and the item it landed on,
    and under it a few candidate items that might fit better. The output is
@@ -71,12 +74,10 @@ Today is {{TODAY}}. You have the kitchen tools only. The data is Dutch.
 
 Answer with one JSON object and nothing else:
 
-{"run_ok": true, "errors": [], "fixed": [{"text": "", "undo": ""}], "decide": [{"text": "", "names": []}, {"text": "", "product_id": "", "items": []}]}
+{"errors": [], "fixed": [{"text": "", "undo": ""}], "decide": [{"text": "", "names": []}, {"text": "", "product_id": "", "items": []}]}
 
 - All text in Dutch, plain, one short sentence per line, no explanations. Use
   the names as the app shows them.
-- run_ok: false when the run itself had an error.
-- errors: what went wrong in the run, e.g. "Lidl: inloggen is verlopen."
 - fixed: each change you made. text: "Tonijn in water (AH) staat nu bij
   Kattentonijn." undo: "Terug: product openen, Hoort bij iets anders…, Tonijn."
 - decide: what the household should decide. Every question is an object

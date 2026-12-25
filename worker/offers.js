@@ -1,10 +1,11 @@
-// The daily deals from the home server (fetcher/): the full current set comes
-// in, only offers that an item or recipe ingredient of the household could
+// The daily deals from the home server (fetcher/): the current set comes
+// in (stores the fetcher could not read are named in `keep`), only offers that an item or recipe ingredient of the household could
 // match are kept, and only the difference is written. A new or changed offer
 // is one upsert, an offer that expired or left the folders is one tombstone,
 // an unchanged one is nothing. Each chunk of writes gets its own rev bump, so a
 // phone that polls halfway still gets the rest next time.
 import { cleanOffer, offerKey, relevanceTest, productOfferName, OFFER_FIELDS, OFFER_SOURCES } from "../public/shared/offers.js";
+import { sameStore } from "../public/shared/stores.js";
 import { sha256 } from "./auth.js";
 import { takeOne } from "./claude.js";
 
@@ -67,7 +68,9 @@ async function householdNames(db, hh) {
 const same = (a, b) => OFFER_FIELDS.every((f) => (a[f] ?? null) === (b[f] ?? null));
 
 /**
- * body: { offers: [...], source? }. Without a source the set is the folders'
+ * body: { offers: [...], source?, keep? }. `keep` names stores this set does
+ * not speak for (their folder failed or looked broken): their stored rows stay
+ * until their own last day. Without a source the set is the folders'
  * (the AH bonus and allefolders); with one of OFFER_SOURCES ("lidl_plus") it
  * is that source's. Only rows of the same source are compared, updated and
  * tombstoned: the coupon run never removes a folder offer, nor the other way
@@ -80,6 +83,8 @@ export async function syncOffers(env, who, body, today = amsterdamDay()) {
   if (!Array.isArray(list) || list.length > MAX_OFFERS) return { error: "bad_offers", status: 400 };
   const source = body?.source ?? null;
   if (source !== null && !OFFER_SOURCES.includes(source)) return { error: "bad_source", status: 400 };
+  const keep = body?.keep ?? [];
+  if (!Array.isArray(keep) || keep.length > 100 || !keep.every((s) => typeof s === "string")) return { error: "bad_keep", status: 400 };
   if (!(await takeOne(env, source ? `offers_${source}` : "offers", who.householdId, SYNC_DAILY_LIMIT))) return { error: "too_many_syncs", status: 429 };
 
   const hh = who.householdId;
@@ -130,8 +135,9 @@ export async function syncOffers(env, who, body, today = amsterdamDay()) {
        WHERE offers.household_id = excluded.household_id`,
     ).bind(id, hh, ...OFFER_FIELDS.map((f) => o[f]), now, now, hh));
   }
-  for (const id of stored.keys()) {
+  for (const [id, old] of stored) {
     if (incoming.has(id)) continue;
+    if (old.valid_until >= today && keep.some((s) => sameStore(s, old.store))) continue;
     removed++;
     writes.push(env.DB.prepare(
       `UPDATE offers SET deleted_at = ?, updated_at = ?, rev = ${rev} WHERE id = ? AND household_id = ?`,

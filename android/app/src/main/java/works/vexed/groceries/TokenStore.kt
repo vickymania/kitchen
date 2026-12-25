@@ -23,26 +23,35 @@ class TokenStore(context: Context) {
         prefs.edit().putString(KEY_TOKEN, Base64.getEncoder().encodeToString(sealed)).apply()
     }
 
-    /** null when not linked, or when the keystore key is gone (a restored or moved phone). */
+    /**
+     * null when not linked, or when the token cannot be opened: the keystore
+     * fails, or its key is gone (a restored or moved phone). hasSealedToken()
+     * tells the two apart from "not linked".
+     */
     fun load(): String? {
         val stored = prefs.getString(KEY_TOKEN, null) ?: return null
         return runCatching {
             val sealed = Base64.getDecoder().decode(stored)
             val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, sealed, 0, IV_BYTES))
+            // Never a new key here: it would replace the one that sealed the token.
+            cipher.init(Cipher.DECRYPT_MODE, checkNotNull(existingKey()), GCMParameterSpec(128, sealed, 0, IV_BYTES))
             String(cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES))
         }.getOrNull()
     }
 
     fun isLinked(): Boolean = load() != null
 
+    fun hasSealedToken(): Boolean = prefs.contains(KEY_TOKEN)
+
     fun clear() {
         prefs.edit().clear().apply()
     }
 
+    private fun existingKey(): SecretKey? =
+        KeyStore.getInstance(KEYSTORE).apply { load(null) }.getKey(ALIAS, null) as? SecretKey
+
     private fun key(): SecretKey {
-        val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-        (keyStore.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        existingKey()?.let { return it }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
             init(
                 KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)

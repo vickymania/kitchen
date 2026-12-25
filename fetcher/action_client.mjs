@@ -36,6 +36,8 @@ const MAX_PAGES = 60;
 const MAX_RETRIES = 3;
 /** Polite: one request at a time with a pause between, like the other receipt fetchers. */
 const PAUSE_MS = 1000;
+/** No request may hold the night run. */
+const TIMEOUT_MS = 30_000;
 /** A browser's user agent when the session file has none (the login saves the real one). */
 const FALLBACK_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0";
 
@@ -112,6 +114,7 @@ export function createActionClient({ sessionFile, fetch = globalThis.fetch, now 
     const s = session();
     const res = await fetch(url, {
       ...init,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: {
         "User-Agent": s.userAgent || FALLBACK_UA,
         "Accept-Language": "nl-NL,nl;q=0.9",

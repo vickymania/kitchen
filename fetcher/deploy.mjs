@@ -8,7 +8,7 @@
 // to ~/kitchen-fetcher, keeping the repo's layout so the imports are the same.
 // config.env, token, importer-token, reviewer-token, ah-tokens.json, lidl-tokens.json,
 // action-session.json, kruidvat-session.json, ah-state/, lidl-state/, action-state/,
-// kruidvat-state/, review-state/, prices-state.json and prices-cache.json.gz there are never overwritten.
+// kruidvat-state/, review-state/, offers-state.json, prices-state.json and prices-cache.json.gz there are never overwritten.
 // The nightly check (fetcher/review.sh) also needs mcp/server.mjs and its shared files.
 // --cron installs (or replaces) one crontab line, daily
 // 06:17 Dutch time, for run.sh; MODE and AH_MODE in config.env say whether

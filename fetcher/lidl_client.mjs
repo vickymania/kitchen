@@ -84,6 +84,7 @@ export function createLidlClient({ tokenFile, fetch = globalThis.fetch, now = Da
       try {
         const res = await fetch(`${AUTH_BASE}/connect/token`, {
           method: "POST",
+          signal: AbortSignal.timeout(30_000),
           headers: { Authorization: basicAuth(), "Content-Type": "application/x-www-form-urlencoded" },
           body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: current.refreshToken }).toString(),
         });
@@ -113,6 +114,7 @@ export function createLidlClient({ tokenFile, fetch = globalThis.fetch, now = Da
       const token = await accessToken(false);
       const res = await fetch(url, {
         method: "GET",
+        signal: AbortSignal.timeout(30_000),
         headers: {
           Authorization: `Bearer ${token}`,
           "App-Version": APP_VERSION,

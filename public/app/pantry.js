@@ -4,7 +4,7 @@
 // "op", "weggegooid" and "datum". Rules: public/shared/pantry.js.
 // "Bijna op" (public/shared/low-stock.js): the strip above the list, the low
 // rows marked here, and "waarschuw onder…" per row.
-import { h, title, toast, sheet, newId, fill, svg, CHECK_SVG } from "./dom.js";
+import { h, title, toast, sheet, newId, fill, svg, CHECK_SVG, oneSubmit } from "./dom.js";
 import { t, getLocale, shownName } from "./i18n.js";
 import { formatQty, parseListInput, parseAmount } from "../shared/ingredients.js";
 import { OpError } from "../shared/ops.js";
@@ -688,8 +688,7 @@ export function mountPantry(root) {
     placeholder: t("pantry.add_placeholder"), "aria-label": t("pantry.add_placeholder"),
     autocomplete: "off", enterkeyhint: "done", maxlength: "120",
   });
-  const add = async (ev) => {
-    ev.preventDefault();
+  const add = oneSubmit(async () => {
     const parsed = parseListInput(input.value);
     if (!parsed.title) return;
     const { amount, pack_size } = fromEntry(parsed);
@@ -699,7 +698,7 @@ export function mountPantry(root) {
     } catch (err) {
       refused(err);
     }
-  };
+  });
   const addForm = h("form", { class: "add", onsubmit: add }, input, h("button", { type: "submit", class: "btn primary", "aria-label": t("pantry.add") }, "+"));
   root.append(
     h("section", { class: "hero wrap" }, eyebrow, title(t("pantry.title"))),

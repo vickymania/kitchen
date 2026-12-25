@@ -17,6 +17,30 @@ object Api {
     /** A non-2xx answer. 401 means this phone is no longer linked. */
     class HttpError(val status: Int, val code: String?) : IOException("HTTP $status ${code.orEmpty()}")
 
+    /**
+     * Something else answered, such as the login page of a cafe's Wi-Fi. A
+     * network problem like any IOException: never success, never "unlinked".
+     */
+    class NotOurAnswer(status: Int) : IOException("HTTP $status, not an answer of the app")
+
+    /**
+     * The app always answers with a JSON object, also on errors (worker/api.js),
+     * and never redirects. Returns it on 2xx, throws HttpError on a refusal and
+     * NotOurAnswer on anything else. Parser passed in: JVM tests have no org.json.
+     */
+    internal fun <T : Any> appAnswer(
+        status: Int,
+        contentType: String?,
+        text: String,
+        parse: (String) -> T?,
+        errorOf: (T) -> String?,
+    ): T {
+        val isJson = contentType?.substringBefore(';')?.trim().equals("application/json", ignoreCase = true)
+        val json = (if (isJson && status !in 300..399) parse(text) else null) ?: throw NotOurAnswer(status)
+        if (status !in 200..299) throw HttpError(status, errorOf(json))
+        return json
+    }
+
     /** Links this phone with a six-digit code; returns the device token from the kd cookie. */
     fun pair(code: String, label: String): String {
         val conn = open("/api/pair", "POST", token = null)
@@ -56,7 +80,7 @@ object Api {
         else JSONObject().put("op_id", opId).put("type", "entry.check").put("id", entryId).put("checked", true)
         val conn = open("/api/ops", "POST", token)
         write(conn, JSONObject().put("ops", org.json.JSONArray().put(op)))
-        return read(conn).getJSONArray("results").getJSONObject(0)
+        return results(read(conn)).getJSONObject(0)
     }
 
     /**
@@ -66,8 +90,11 @@ object Api {
     fun ops(token: String, ops: org.json.JSONArray): org.json.JSONArray {
         val conn = open("/api/ops", "POST", token)
         write(conn, JSONObject().put("ops", ops))
-        return read(conn).getJSONArray("results")
+        return results(read(conn))
     }
+
+    /** The results of /api/ops; an answer without them did not come from the app. */
+    private fun results(answer: JSONObject) = answer.optJSONArray("results") ?: throw NotOurAnswer(200)
 
     /**
      * The widget's list per store with the details per line (worker/widget.js),
@@ -87,6 +114,7 @@ object Api {
             connectTimeout = 10_000
             readTimeout = 15_000
             useCaches = false
+            instanceFollowRedirects = false
             setRequestProperty("Accept", "application/json")
             if (token != null) setRequestProperty("Authorization", "Bearer $token")
         }
@@ -102,9 +130,11 @@ object Api {
             val status = conn.responseCode
             val stream = if (status in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val json = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
-            if (status !in 200..299) throw HttpError(status, json.optString("error").ifEmpty { null })
-            return json
+            return appAnswer(
+                status, conn.contentType, text,
+                parse = { runCatching { JSONObject(it) }.getOrNull() },
+                errorOf = { it.optString("error").ifEmpty { null } },
+            )
         } finally {
             conn.disconnect()
         }

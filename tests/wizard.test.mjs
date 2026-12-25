@@ -281,6 +281,8 @@ test("ranking: a line on the list counts, old purchases do not", () => {
   assert.equal(sameThing("kipfilet", "kip"), true);
   assert.equal(sameThing("uitjes", "ui"), false);
   assert.equal(sameThing("tomaat", "tomatenpuree"), false);
+  assert.equal(sameThing("appelsap", "appel"), false);
+  assert.equal(sameThing("tomatenpuree", "tomaten"), false);
 });
 
 test("ranking: ideas may come up, marked as an idea; deleted and excluded ones never", () => {

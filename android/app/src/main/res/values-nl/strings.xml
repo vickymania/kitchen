@@ -61,6 +61,7 @@
     <string name="pair_wrong_code">Die code klopt niet of is verlopen.</string>
     <string name="pair_too_many">Te veel foute codes vandaag. Probeer het morgen weer.</string>
     <string name="pair_offline">Geen verbinding. Probeer het opnieuw als die er is.</string>
+    <string name="pair_no_answer">Geen verbinding, controleer de wifi en probeer het opnieuw.</string>
 
     <string name="paired_title">Gekoppeld</string>
     <string name="paired_as">%1$s · %2$s</string>

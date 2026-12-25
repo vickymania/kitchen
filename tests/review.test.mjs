@@ -247,7 +247,12 @@ test("readReport: claude's answer becomes the report; every failure says why, a 
   assert.match(reportText("2026-10-30", good.report), /Opgelost:\n- Tonijn in water staat nu bij Minoestuna\. \(Terug: Tonijn\.\)\nBeslissen:/);
   const op = reviewOp("2026-10-30", good.report, good.meta);
   assert.deepEqual([op.type, op.day, op.turns, op.cost_cents], ["review.save", "2026-10-30", 9, 18]);
-  assert.equal(readReport(result({ run_ok: true, errors: ["AH: 2 bonnen geweigerd."] })).report.run_ok, false, "an error is never a good run");
+  const claimed = readReport(result({ run_ok: false, errors: ["AH: 2 bonnen geweigerd."] })).report;
+  assert.deepEqual([claimed.run_ok, claimed.errors], [true, []], "run errors come from the log, never from Claude");
+  const silent = readReport(result({ run_ok: true, errors: [] }), { tail: "2026-10-30T07:20:01+01:00 lidl exit 1" }).report;
+  assert.deepEqual([silent.run_ok, silent.errors], [false, ["lidl exit 1"]], "also when Claude left them out");
+  const worded = readReport(result({ errors: ["Lidl: inloggen is verlopen."] }), { tail: "2026-10-30T07:20:01+01:00 lidl exit 1" }).report;
+  assert.deepEqual([worded.run_ok, worded.errors], [false, ["Lidl: inloggen is verlopen."]], "Claude may word an error the log shows");
 
   const login = ["Claude op je server moet opnieuw inloggen.", "ssh user@home-server.local", "cd ~/kitchen-fetcher && ~/.local/bin/claude, dan /login"];
   const expired = readReport(JSON.stringify({ type: "result", subtype: "success", is_error: true, result: "Invalid API key · Please run /login" }), { exitCode: 1, ssh: "user@home-server.local" });
@@ -533,4 +538,30 @@ test("kitchen_recent_purchases on the nightly check: what the cap leaves out wai
   }
   assert.equal(seen.size, 20, "every purchase was shown once, over a few nights");
   assert.ok(nights > 1, "the cap left some for a later night");
+});
+
+test("save: a failed check marks no purchase checked and reports only today's run errors", async () => {
+  const home = tmp("failed");
+  const stateDir = path.join(home, "review-state");
+  fs.mkdirSync(stateDir);
+  const lines = ["2026-10-29T06:17:00+01:00 run start", "2026-10-29T06:18:00+01:00 lidl FAILED yesterday", "2026-10-30T06:17:00+01:00 run start",
+    "2026-10-30T06:18:00+01:00 FAILED dirk: HTTP 500", ...Array.from({ length: LOG_LINES + 5 }, (_, i) => `2026-10-30T06:19:00+01:00 line ${i}`)];
+  fs.writeFileSync(path.join(home, "fetcher.log"), lines.join("\n"));
+  const checkedFile = path.join(stateDir, CHECKED_FILE);
+  const shownFile = path.join(stateDir, SHOWN_FILE);
+  fs.writeFileSync(checkedFile, JSON.stringify(["old"]));
+  const post = async () => new Response(JSON.stringify({ results: [{ ok: true }] }));
+  const run = async (raw, exitCode) => {
+    fs.writeFileSync(shownFile, JSON.stringify(["new"]));
+    fs.writeFileSync(path.join(stateDir, "claude.json"), raw);
+    return save({ exitCode, home, stateDir, today: "2026-10-30", origin: ORIGIN, post, token: "t".repeat(30), say: () => {} });
+  };
+
+  const failed = await run("", 124);
+  assert.deepEqual(failed.report.errors, ["FAILED dirk: HTTP 500"]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(checkedFile, "utf8")), ["old"]);
+  assert.ok(!fs.existsSync(shownFile));
+
+  await run(result({ fixed: [], decide: [] }), 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(checkedFile, "utf8")), ["old", "new"]);
 });
